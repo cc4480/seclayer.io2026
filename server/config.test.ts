@@ -78,10 +78,19 @@ import { execFileSync } from "node:child_process";
 function configFlagUnder(env: Record<string, string>): boolean {
   const out = execFileSync(
     process.execPath,
-    ["--import", "tsx", "--eval", "import('./server/config.ts').then(m => console.log(m.config.disableRateLimits))"],
+    // JSON.stringify, not the raw boolean: console.log colourises a boolean
+    // when FORCE_COLOR is set (it is in some terminals and CI), printing
+    // "[33mtrue[39m". A suffix check on that read every value as
+    // false — failing the development case, and passing the production case
+    // VACUOUSLY, so the one assertion guarding this flag proved nothing.
+    ["--import", "tsx", "--eval", "import('./server/config.ts').then(m => console.log('FLAG=' + JSON.stringify(m.config.disableRateLimits)))"],
     { env: { ...process.env, ...env }, encoding: "utf8", cwd: process.cwd() },
   );
-  return out.trim().endsWith("true");
+  const match = /FLAG=(true|false)/.exec(out);
+  // No match is a broken harness, not a "false" — fail loudly rather than let
+  // an unreadable answer satisfy the production assertion.
+  if (!match) throw new Error(`could not read the flag from child output: ${JSON.stringify(out)}`);
+  return match[1] === "true";
 }
 
 test("DISABLE_RATE_LIMITS is ignored in production, however it is set", () => {
