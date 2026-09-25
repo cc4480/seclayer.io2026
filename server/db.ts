@@ -628,9 +628,34 @@ class SqliteDb {
   async createNmapScan(userId: string, url: string, deep = false): Promise<NmapScan> {
     const id = 'nmap_' + crypto.randomBytes(8).toString('hex');
     const now = new Date().toISOString();
-    this.db.prepare('INSERT INTO nmap_scans (id, userId, url, status, deep, createdAt) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(id, userId, url, 'queued', deep ? 1 : 0, now);
+    this.db.prepare('INSERT INTO nmap_scans (id, userId, url, status, deep, createdAt, heartbeatAt) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(id, userId, url, 'queued', deep ? 1 : 0, now, now);
     return (await this.getNmapScan(id))!;
+  }
+
+  // Atomic launch: the one-in-flight check, the credit debit and the insert
+  // happen together. Done as separate steps in the route, two concurrent
+  // requests could both pass the in-flight check and both start a scan.
+  async startNmapScan(userId: string, url: string, deep: boolean, charge: boolean): Promise<NmapScan | 'busy' | 'no_credits'> {
+    const id = 'nmap_' + crypto.randomBytes(8).toString('hex');
+    const now = new Date().toISOString();
+    const outcome = this.db.transaction((): 'ok' | 'busy' | 'no_credits' => {
+      const busy = this.db.prepare("SELECT 1 FROM nmap_scans WHERE userId = ? AND status IN ('queued', 'scanning') LIMIT 1").get(userId);
+      if (busy) return 'busy';
+      if (charge) {
+        const user = rowToUser(this.db.prepare('SELECT * FROM users WHERE id = ?').get(userId));
+        if (!user || user.credits < 1) return 'no_credits';
+        this._addCreditsSync(userId, -1, 'scan_debit');
+      }
+      this.db.prepare('INSERT INTO nmap_scans (id, userId, url, status, deep, createdAt, heartbeatAt) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(id, userId, url, 'queued', deep ? 1 : 0, now, now);
+      return 'ok';
+    })();
+    return outcome === 'ok' ? (await this.getNmapScan(id))! : outcome;
+  }
+
+  async touchNmapScan(scanId: string): Promise<void> {
+    this.db.prepare('UPDATE nmap_scans SET heartbeatAt = ? WHERE id = ?').run(new Date().toISOString(), scanId);
   }
 
   async getNmapScan(id: string): Promise<NmapScan | undefined> {
@@ -684,10 +709,15 @@ class SqliteDb {
 
   // Mirrors recoverStuckScans — called once at boot to fail any nmap scan
   // orphaned by a crash/redeploy and refund the credit it spent.
-  async recoverStuckNmapScans(refund = true): Promise<number> {
+  // Lease-aware like recoverStuckScans: nmap runs on whichever replica took the
+  // request, so a booting replica must not fail scans a live peer is running.
+  // lapsedOnly (the periodic sweep) skips NULL leases, left to the boot sweep.
+  async recoverStuckNmapScans(refund = true, lapsedOnly = false): Promise<number> {
+    const cutoff = new Date(Date.now() - STALE_LEASE_MS).toISOString();
+    const lapsed = lapsedOnly ? "heartbeatAt < ?" : "(heartbeatAt IS NULL OR heartbeatAt < ?)";
     const stuck = this.db.prepare(
-      "SELECT id, userId FROM nmap_scans WHERE status IN ('queued', 'scanning')"
-    ).all() as Array<{ id: string; userId: string }>;
+      `SELECT id, userId FROM nmap_scans WHERE status IN ('queued', 'scanning') AND ${lapsed}`
+    ).all(cutoff) as Array<{ id: string; userId: string }>;
     if (stuck.length === 0) return 0;
     const now = new Date().toISOString();
     let recovered = 0;

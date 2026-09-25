@@ -414,6 +414,7 @@ export class PostgresDb implements Db {
   async ensureScanLeaseSchema(): Promise<void> {
     await this.pool.query('ALTER TABLE scans ADD COLUMN IF NOT EXISTS heartbeatAt text');
     await this.pool.query('ALTER TABLE scans ADD COLUMN IF NOT EXISTS jobParams text');
+    await this.pool.query('ALTER TABLE nmap_scans ADD COLUMN IF NOT EXISTS heartbeatAt text');
     await this.pool.query('ALTER TABLE monitored_targets ADD COLUMN IF NOT EXISTS claimedAt text');
   }
 
@@ -506,8 +507,31 @@ export class PostgresDb implements Db {
   async createNmapScan(userId: string, url: string, deep = false): Promise<NmapScan> {
     const id = "nmap_" + crypto.randomBytes(8).toString("hex");
     const now = new Date().toISOString();
-    await this.run("INSERT INTO nmap_scans (id, userId, url, status, deep, createdAt) VALUES (?, ?, ?, ?, ?, ?)", [id, userId, url, "queued", deep ? 1 : 0, now]);
+    await this.run("INSERT INTO nmap_scans (id, userId, url, status, deep, createdAt, heartbeatAt) VALUES (?, ?, ?, ?, ?, ?, ?)", [id, userId, url, "queued", deep ? 1 : 0, now, now]);
     return (await this.getNmapScan(id))!;
+  }
+  // Atomic launch: the one-in-flight check, the credit debit and the insert
+  // happen together. Done as separate steps in the route, two concurrent
+  // requests could both pass the in-flight check and both start a scan.
+  // The user row lock (FOR UPDATE) serializes concurrent launches per user.
+  async startNmapScan(userId: string, url: string, deep: boolean, charge: boolean): Promise<NmapScan | "busy" | "no_credits"> {
+    const id = "nmap_" + crypto.randomBytes(8).toString("hex");
+    const now = new Date().toISOString();
+    const outcome = await this.tx(async (q): Promise<"ok" | "busy" | "no_credits"> => {
+      const user = rowToUser(await this.get("SELECT * FROM users WHERE id = ? FOR UPDATE", [userId], q));
+      if (!user) return "no_credits";
+      if (await this.get("SELECT 1 FROM nmap_scans WHERE userId = ? AND status IN ('queued', 'scanning') LIMIT 1", [userId], q)) return "busy";
+      if (charge) {
+        if (user.credits < 1) return "no_credits";
+        await this._addCreditsWithin(q, userId, -1, "scan_debit");
+      }
+      await this.run("INSERT INTO nmap_scans (id, userId, url, status, deep, createdAt, heartbeatAt) VALUES (?, ?, ?, ?, ?, ?, ?)", [id, userId, url, "queued", deep ? 1 : 0, now, now], q);
+      return "ok";
+    });
+    return outcome === "ok" ? (await this.getNmapScan(id))! : outcome;
+  }
+  async touchNmapScan(scanId: string): Promise<void> {
+    await this.pool.query("UPDATE nmap_scans SET heartbeatAt = $1 WHERE id = $2", [new Date().toISOString(), scanId]);
   }
   async getNmapScan(id: string): Promise<NmapScan | undefined> {
     return rowToNmapScan(await this.get("SELECT * FROM nmap_scans WHERE id = ?", [id]));
@@ -536,8 +560,11 @@ export class PostgresDb implements Db {
     });
     return (await this.getNmapScan(scanId))!;
   }
-  async recoverStuckNmapScans(refund = true): Promise<number> {
-    const stuck = await this.all("SELECT id, userId FROM nmap_scans WHERE status IN ('queued', 'scanning')");
+  async recoverStuckNmapScans(refund = true, lapsedOnly = false): Promise<number> {
+    // Lease-aware — see SqliteDb.recoverStuckNmapScans.
+    const cutoff = new Date(Date.now() - STALE_LEASE_MS).toISOString();
+    const lapsed = lapsedOnly ? "heartbeatAt < ?" : "(heartbeatAt IS NULL OR heartbeatAt < ?)";
+    const stuck = await this.all(`SELECT id, userId FROM nmap_scans WHERE status IN ('queued', 'scanning') AND ${lapsed}`, [cutoff]);
     if (stuck.length === 0) return 0;
     const now = new Date().toISOString();
     let recovered = 0;

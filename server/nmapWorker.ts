@@ -16,7 +16,23 @@ async function isCanceled(scanId: string): Promise<boolean> {
   return (await db.getNmapScan(scanId))?.status === "canceled";
 }
 
+// Same cadence as scanWorker's lease refresh, well inside STALE_LEASE_MS.
+const LEASE_REFRESH_MS = 30 * 1000;
+
 export async function processNmapScanJob(scanId: string): Promise<void> {
+  // Hold the lease for the whole run so recovery on another replica (boot or
+  // the periodic sweep) can tell this scan is alive.
+  void db.touchNmapScan(scanId).catch(() => {});
+  const lease = setInterval(() => { void db.touchNmapScan(scanId).catch(() => {}); }, LEASE_REFRESH_MS);
+  lease.unref?.();
+  try {
+    await runNmapScanJob(scanId);
+  } finally {
+    clearInterval(lease);
+  }
+}
+
+async function runNmapScanJob(scanId: string): Promise<void> {
   let stream: ReturnType<typeof scanEvents.openStream> | undefined;
   try {
     const scan = (await db.getNmapScan(scanId));

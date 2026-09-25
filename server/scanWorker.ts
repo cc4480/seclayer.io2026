@@ -293,6 +293,9 @@ export function startStuckScanSweeper(refund: boolean): NodeJS.Timeout {
     db.recoverStuckScans(refund, true)
       .then((n) => { if (n > 0) console.log(`[scan sweeper] [${INSTANCE_ID}] Failed ${n} scan(s) whose worker stopped heartbeating.`); })
       .catch((err) => console.warn('[scan sweeper] sweep failed:', err?.message || err));
+    db.recoverStuckNmapScans(refund, true)
+      .then((n) => { if (n > 0) console.log(`[scan sweeper] [${INSTANCE_ID}] Failed ${n} nmap scan(s) whose worker stopped heartbeating.`); })
+      .catch((err) => console.warn('[scan sweeper] nmap sweep failed:', err?.message || err));
   }, STUCK_SWEEP_MS);
   timer.unref?.();
   return timer;

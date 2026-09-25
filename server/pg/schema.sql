@@ -200,7 +200,8 @@ CREATE TABLE IF NOT EXISTS nmap_scans (
   error       text,
   createdAt   text NOT NULL,
   startedAt   text,
-  completedAt text
+  completedAt text,
+  heartbeatAt text
 );
 CREATE INDEX IF NOT EXISTS idx_nmap_scans_user ON nmap_scans(userId);
 

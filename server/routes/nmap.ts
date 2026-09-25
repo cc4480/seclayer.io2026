@@ -69,23 +69,18 @@ export function registerNmapRoutes(app: express.Express, ctx: RouteContext) {
       });
     }
 
-    // Resource-ceiling guard, not an authorization restriction: at most one
-    // in-flight nmap scan per user (see db.hasInFlightNmapScan's doc comment).
-    if ((await db.hasInFlightNmapScan(userId))) {
+    // One atomic step: at most one in-flight nmap scan per user (a resource
+    // ceiling, not an authorization rule), the credit debit, and the insert.
+    const scan = (await db.startNmapScan(userId, url, deep, !config.freeMode));
+    if (scan === "busy") {
       return res.status(409).json({
         status: "error",
         message: "You already have a network reconnaissance scan in progress.",
       });
     }
-
-    if (!config.freeMode && user.credits < 1) {
+    if (scan === "no_credits") {
       return res.status(402).json({ status: "error", message: "No credits remaining. Please purchase scan credits to continue." });
     }
-    if (!config.freeMode && !(await db.deductCredits(userId, 1))) {
-      return res.status(402).json({ status: "error", message: "No credits remaining. Please purchase scan credits to continue." });
-    }
-
-    const scan = (await db.createNmapScan(userId, url, deep));
     processNmapScanJob(scan.id); // fire-and-forget, mirrors processScanJob
     res.json({ status: "ok", scan });
   }));

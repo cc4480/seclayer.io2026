@@ -153,3 +153,77 @@ test("PostgresDb: concurrent deductCredits never double-spends the last credit",
     await pool.end().catch(() => {});
   }
 });
+
+// The credit and lease races these guard against only exist where requests
+// truly run concurrently — SQLite's synchronous transactions serialize them.
+test("PostgresDb: cancel, recovery and nmap launch hold up under real concurrency", { skip: !DATABASE_URL }, async () => {
+  const pool = new pg.Pool({ connectionString: DATABASE_URL, ssl: SSL });
+  const db = new PostgresDb(pool as unknown as PgPool);
+  await db.ensureScanLeaseSchema();
+  const email = `pgrace+${Date.now()}@seclayer.test`;
+  let userId = "";
+  const stale = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+  try {
+    const u = await db.getOrCreateUser(email);
+    userId = u.id;
+    const credits = async () => (await db.getUser(u.id))!.credits;
+
+    // Concurrent cancels of one scan refund exactly once.
+    let c0 = await credits();
+    const s1 = await db.createScan(u.id, "https://race.test");
+    await Promise.all(Array.from({ length: 6 }, () => db.cancelScan(u.id, s1.id)));
+    assert.equal(await credits(), c0 + 1, "one refund for one cancelled scan");
+
+    // Free mode: cancelling mints nothing.
+    c0 = await credits();
+    const s2 = await db.createScan(u.id, "https://free.test");
+    await db.cancelScan(u.id, s2.id, false);
+    assert.equal(await credits(), c0);
+
+    // Refunds and debits racing on one balance lose no update.
+    c0 = await credits();
+    await Promise.all([
+      ...Array.from({ length: 5 }, () => db.addCredits(u.id, 1, "purchase")),
+      ...Array.from({ length: 3 }, () => db.deductCredits(u.id, 1)),
+    ]);
+    assert.equal(await credits(), c0 + 2, "every concurrent adjustment applied");
+
+    // countInFlightScans + the periodic sweep only takes lapsed in-flight leases.
+    const live = await db.createScan(u.id, "https://live.test");
+    await db.updateScan(live.id, { status: "scanning" });
+    await db.touchScan(live.id);
+    const dead = await db.createScan(u.id, "https://dead.test");
+    await db.updateScan(dead.id, { status: "analyzing" });
+    await pool.query("UPDATE scans SET heartbeatAt = $1 WHERE id = $2", [stale, dead.id]);
+    const queued = await db.createScan(u.id, "https://queued.test");
+    assert.equal(await db.countInFlightScans(u.id), 3);
+    c0 = await credits();
+    await Promise.all([db.recoverStuckScans(true, true), db.recoverStuckScans(true, true)]);
+    assert.equal((await db.getScan(live.id))!.status, "scanning");
+    assert.equal((await db.getScan(dead.id))!.status, "failed");
+    assert.equal((await db.getScan(queued.id))!.status, "queued");
+    assert.equal(await credits(), c0 + 1, "two sweeping replicas refund the dead scan once");
+
+    // Concurrent nmap launches: exactly one starts and is charged.
+    c0 = await credits();
+    const launches = await Promise.all(Array.from({ length: 6 }, () => db.startNmapScan(u.id, "https://nmap.test", false, true)));
+    const winners = launches.filter((r) => typeof r !== "string");
+    assert.equal(winners.length, 1, "one in-flight nmap scan per user");
+    assert.equal(await credits(), c0 - 1);
+
+    // nmap recovery respects a live lease, fails a lapsed one.
+    const nmapId = (winners[0] as { id: string }).id;
+    await db.recoverStuckNmapScans();
+    assert.equal((await db.getNmapScan(nmapId))!.status, "queued", "fresh lease: left to its owner");
+    await pool.query("UPDATE nmap_scans SET heartbeatAt = $1 WHERE id = $2", [stale, nmapId]);
+    assert.equal(await db.recoverStuckNmapScans(true, true), 1);
+    assert.equal((await db.getNmapScan(nmapId))!.status, "failed");
+  } finally {
+    await pool.query("DELETE FROM nmap_scans WHERE userId = $1", [userId]).catch(() => {});
+    await pool.query("DELETE FROM scans WHERE userId = $1", [userId]).catch(() => {});
+    await pool.query("DELETE FROM transactions WHERE userId = $1", [userId]).catch(() => {});
+    await pool.query("DELETE FROM api_keys WHERE userId = $1", [userId]).catch(() => {});
+    await pool.query("DELETE FROM users WHERE id = $1", [userId]).catch(() => {});
+    await pool.end().catch(() => {});
+  }
+});

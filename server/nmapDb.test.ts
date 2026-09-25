@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 
 // Use an isolated in-memory database. Set before importing the db singleton.
 process.env.DB_PATH = ':memory:';
-const { db } = await import('./db.js');
+const { db, STALE_LEASE_MS } = await import('./db.js');
+
+// Stand in for "the owning process died N minutes ago" (see scanLease.test.ts).
+function expireNmapLease(scanId: string, msAgo = STALE_LEASE_MS + 60_000): void {
+  (db as any).db.prepare('UPDATE nmap_scans SET heartbeatAt = ? WHERE id = ?')
+    .run(new Date(Date.now() - msAgo).toISOString(), scanId);
+}
 
 test('createNmapScan starts queued and is independent of the AppSec scans table', async () => {
   const u = (await db.getOrCreateUser('nmap-create@test.io'));
@@ -66,6 +72,7 @@ test('recoverStuckNmapScans fails and refunds any scan left mid-flight, and leav
   const queued = (await db.createNmapScan(u.id, 'https://queued.test'));
   const scanning = (await db.updateNmapScan((await db.createNmapScan(u.id, 'https://scanning.test')).id, { status: 'scanning' }));
   const completed = (await db.updateNmapScan((await db.createNmapScan(u.id, 'https://done.test')).id, { status: 'complete', completedAt: new Date().toISOString() }));
+  for (const s of [queued, scanning, completed]) expireNmapLease(s.id);
 
   const recovered = (await db.recoverStuckNmapScans());
   assert.ok(recovered >= 2, `at least the two mid-flight scans created here must be recovered; got ${recovered}`);
@@ -122,4 +129,45 @@ test('hasInFlightNmapScan reflects only queued/scanning rows for that user', asy
 
   (await db.updateNmapScan(scan.id, { status: 'complete', completedAt: new Date().toISOString() }));
   assert.equal((await db.hasInFlightNmapScan(u.id)), false);
+});
+
+test('recoverStuckNmapScans leaves an nmap scan another live replica is running alone', async () => {
+  const u = (await db.getOrCreateUser('nmap-live-peer@test.io'));
+  const live = (await db.createNmapScan(u.id, 'https://live.test'));
+  (await db.updateNmapScan(live.id, { status: 'scanning' }));
+  (await db.touchNmapScan(live.id)); // fresh lease: its owner is alive
+
+  (await db.recoverStuckNmapScans());
+  (await db.recoverStuckNmapScans(true, true));
+  assert.equal((await db.getNmapScan(live.id))!.status, 'scanning');
+});
+
+test('the periodic nmap sweep fails a scan whose lease lapsed', async () => {
+  const u = (await db.getOrCreateUser('nmap-lapsed@test.io'));
+  const scan = (await db.createNmapScan(u.id, 'https://lapsed.test'));
+  (await db.updateNmapScan(scan.id, { status: 'scanning' }));
+  expireNmapLease(scan.id);
+  assert.equal((await db.recoverStuckNmapScans(true, true)), 1);
+  assert.equal((await db.getNmapScan(scan.id))!.status, 'failed');
+});
+
+test('startNmapScan allows one in-flight scan per user, even under concurrent launches', async () => {
+  const u = (await db.getOrCreateUser('nmap-race@test.io'));
+  const creditsBefore = (await db.getUser(u.id))!.credits;
+  const results = await Promise.all([1, 2, 3].map(() => db.startNmapScan(u.id, 'https://race.test', false, true)));
+  const started = results.filter((r) => typeof r !== 'string');
+  assert.equal(started.length, 1, 'exactly one launch wins');
+  assert.equal(results.filter((r) => r === 'busy').length, 2);
+  assert.equal((await db.getUser(u.id))!.credits, creditsBefore - 1, 'only the winner is charged');
+});
+
+test('startNmapScan refuses without credits and charges nothing in free mode', async () => {
+  const u = (await db.getOrCreateUser('nmap-credits@test.io'));
+  const credits = (await db.getUser(u.id))!.credits;
+  (await db.addCredits(u.id, -credits, 'scan_debit'));
+  assert.equal((await db.startNmapScan(u.id, 'https://broke.test', false, true)), 'no_credits');
+
+  const free = (await db.startNmapScan(u.id, 'https://free.test', false, false));
+  assert.equal(typeof free, 'object');
+  assert.equal((await db.getUser(u.id))!.credits, 0);
 });

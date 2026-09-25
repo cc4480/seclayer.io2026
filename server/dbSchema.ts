@@ -264,6 +264,10 @@ export function runMigrations(db: Database.Database): void {
   // nmap scan depth: 0 = fast (top 1000 ports, the default), 1 = deep (all
   // 65535). Added after launch; existing rows default to fast.
   addColumnIfMissing(db, "nmap_scans", "deep", "INTEGER NOT NULL DEFAULT 0");
+  // Liveness lease for an nmap scan, same contract as scans.heartbeatAt: nmap
+  // runs on whichever replica accepted the request, so recovery must only fail
+  // scans whose owning process has stopped refreshing this.
+  addColumnIfMissing(db, "nmap_scans", "heartbeatAt", "TEXT");
   migrateLegacyPlaintextApiKeys(db);
 
   // Self-attestation ('method' = 'attestation') used to grant the same active-probe
