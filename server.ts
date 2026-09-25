@@ -94,7 +94,14 @@ async function startServer() {
 
   // Behind a proxy/load balancer in production so req.protocol, req.ip and
   // Secure cookies are derived from the X-Forwarded-* headers.
-  if (config.isProd) app.set('trust proxy', 1);
+  //
+  // On Railway, `1` (rightmost hop) resolved to Railway's own CDN/edge node for
+  // every visitor, so all per-IP rate limits were one shared bucket. Railway's
+  // edge strips any client-supplied X-Forwarded-For and rebuilds it with the
+  // real client first (verified live, including spoof attempts via both the
+  // Cloudflare path and the direct *.up.railway.app domain), so trusting the
+  // whole chain yields the real client. Elsewhere keep the single-hop default.
+  if (config.isProd) app.set('trust proxy', process.env.RAILWAY_ENVIRONMENT ? true : 1);
 
   // Per-request access log (skips the health probe so orchestrator polling
   // doesn't flood the log). One structured line per finished response.
