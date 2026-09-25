@@ -26,16 +26,38 @@ test("fetchForBrowser aborts when the SSRF-safe fetch refuses the address", asyn
   assert.equal(await fetchForBrowser(req({ url: "http://169.254.169.254.nip.io/latest/meta-data/" }), refusing), null);
 });
 
-test("fetchForBrowser never follows redirects itself, so each hop is re-checked", async () => {
-  let seen: any;
-  const fake = (async (_u: string, opts: any) => {
-    seen = opts;
-    return new Response(null, { status: 302, headers: { location: "http://10.0.0.1/" } });
+// Chromium follows a fulfilled 3xx itself WITHOUT routing the next hop back
+// through the guard, so redirects must be followed and checked here.
+test("fetchForBrowser follows redirects itself and refuses a hop to a literal internal IP", async () => {
+  const urls: string[] = [];
+  const fake = (async (u: string) => {
+    urls.push(u);
+    return new Response(null, { status: 302, headers: { location: "http://169.254.169.254/latest/meta-data/" } });
   }) as any;
-  const res = await fetchForBrowser(req(), fake);
-  assert.equal(seen.redirect, "manual");
-  assert.equal(res?.status, 302);
-  assert.equal(res?.headers.location, "http://10.0.0.1/");
+  assert.equal(await fetchForBrowser(req(), fake), null);
+  assert.deepEqual(urls, ["https://example.com/"], "the internal hop is never fetched");
+});
+
+test("fetchForBrowser returns the final response after safe redirects, as GET after a 303", async () => {
+  const calls: Array<{ u: string; method: string }> = [];
+  const fake = (async (u: string, opts: any) => {
+    calls.push({ u, method: opts.method });
+    if (calls.length === 1) return new Response(null, { status: 303, headers: { location: "/next" } });
+    return new Response("final", { status: 200 });
+  }) as any;
+  const res = await fetchForBrowser(req({ method: "POST", body: Buffer.from("x") }), fake);
+  assert.equal(res?.status, 200);
+  assert.equal(res?.body.toString(), "final");
+  assert.deepEqual(calls, [{ u: "https://example.com/", method: "POST" }, { u: "https://example.com/next", method: "GET" }]);
+});
+
+test("fetchForBrowser refuses literal internal IPs and endless redirect chains", async () => {
+  const never = (async () => { throw new Error("must not fetch"); }) as any;
+  for (const url of ["http://127.0.0.1/", "http://10.0.0.5:8080/", "http://[::1]/", "http://169.254.169.254/"]) {
+    assert.equal(await fetchForBrowser(req({ url }), never), null, url);
+  }
+  const loop = (async () => new Response(null, { status: 302, headers: { location: "/again" } })) as any;
+  assert.equal(await fetchForBrowser(req(), loop), null);
 });
 
 test("fetchForBrowser strips hop-by-hop request headers and stale response encodings", async () => {

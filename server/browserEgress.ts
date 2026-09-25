@@ -1,4 +1,5 @@
-import { guardedFetch } from "./ssrf.js";
+import net from "node:net";
+import { guardedFetch, firstBlockedAddress } from "./ssrf.js";
 
 // Every headless-browser network request is proxied through guardedFetch, so
 // Chromium never opens a connection of its own. A hostname-only check is not
@@ -6,11 +7,15 @@ import { guardedFetch } from "./ssrf.js";
 // pointing at 10.x, or a DNS-rebinding answer all pass a string test, and
 // Playwright's route handler does not see redirect hops. guardedFetch resolves
 // DNS itself and refuses any internal address at connect time (the same
-// dispatcher the rest of the scanner uses). Redirects are returned to the
-// browser unfollowed, so each hop comes back through this handler and is
-// validated on its own.
+// dispatcher the rest of the scanner uses).
+//
+// Redirects are followed HERE, every hop re-validated, and only the final
+// response goes to the browser. Handing a 3xx back does not work: Chromium
+// follows a fulfilled redirect itself, without passing the next hop back
+// through the route handler, so the hop went out unchecked.
 
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
+const MAX_REDIRECTS = 5;
 const REQUEST_TIMEOUT_MS = 10_000;
 
 // Hop-by-hop and length headers: undici sets these itself, and forwarding a
@@ -45,14 +50,6 @@ export async function fetchForBrowser(
   req: EgressRequest,
   fetchImpl: typeof guardedFetch = guardedFetch,
 ): Promise<EgressResponse | null> {
-  let u: URL;
-  try {
-    u = new URL(req.url);
-  } catch {
-    return null;
-  }
-  if (u.protocol !== "http:" && u.protocol !== "https:") return null;
-
   const headers: Record<string, string> = {};
   for (const [k, v] of Object.entries(req.headers)) {
     const key = k.toLowerCase();
@@ -61,14 +58,26 @@ export async function fetchForBrowser(
   }
 
   try {
-    const method = req.method.toUpperCase();
-    const res = await fetchImpl(u.toString(), {
-      method,
-      headers,
-      body: method === "GET" || method === "HEAD" ? undefined : req.body ?? undefined,
-      redirect: "manual",
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
+    let url = req.url;
+    let method = req.method.toUpperCase();
+    let reqBody: Buffer | undefined = method === "GET" || method === "HEAD" ? undefined : req.body ?? undefined;
+    let res: Response | undefined;
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+      if (!hopAllowed(url)) return null;
+      res = await fetchImpl(url, { method, headers, body: reqBody, redirect: "manual", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+      const loc = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
+      if (!loc) break;
+      if (hop === MAX_REDIRECTS) return null;
+      url = new URL(loc, url).toString();
+      // Browser semantics: 303, and 301/302 after a POST, continue as GET.
+      if (res.status === 303 || ((res.status === 301 || res.status === 302) && method === "POST")) {
+        method = "GET";
+        reqBody = undefined;
+        delete headers["content-type"];
+      }
+      await res.body?.cancel().catch(() => {});
+    }
+    if (!res) return null;
 
     const declared = Number(res.headers.get("content-length"));
     if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return null;
@@ -87,6 +96,21 @@ export async function fetchForBrowser(
   } catch {
     return null;
   }
+}
+
+// Scheme + IP-literal check for one hop. guardedFetch validates addresses inside
+// its DNS lookup, and an IP literal never goes through a lookup — so without
+// this a redirect to http://169.254.169.254/ (or any internal IP) connected.
+function hopAllowed(raw: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (u.protocol !== "http:" && u.protocol !== "https:") return false;
+  const host = u.hostname.replace(/^\[|\]$/g, "");
+  return !(net.isIP(host) && firstBlockedAddress(host, [host]));
 }
 
 // Installs the proxy on a Playwright page. Callers should also create the
