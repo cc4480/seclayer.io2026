@@ -62,6 +62,11 @@ const ANALYTICS_PATTERNS: RegExp[] = [
   /^li_(sugr|gc)$/i, /^bcookie$/i, /^lidc$/i, // LinkedIn Insight
   /^_pin_unauth$/i,        // Pinterest
   /^_ttp$/i, /^_tt_enable_cookie$/i, // TikTok pixel
+  // Found by the live false-positive run (2026-09-25), each reported MEDIUM:
+  /^_octo$/i,              // GitHub Octolytics
+  /^kndctr_/i, /^AMCVS?_/i, // Adobe Experience Platform / Experience Cloud ID (kndctr_*_identity would otherwise match SESSION's /identity/)
+  /^cfz_/i,                // Cloudflare Zaraz third-party tool cookies (cfz_google-analytics_v4, cfz_adobe)
+  /^NetworkProbeLimit$/i,  // Wikimedia network-performance probe sampling
 ];
 
 // Non-secret UX preference cookies: they exist to be read by client-side JS to

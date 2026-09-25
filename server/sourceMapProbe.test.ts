@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isSourceMap, extractScriptSrcs, extractSourceMappingUrls } from './sourceMapProbe.js';
+import { isSourceMap, extractScriptSrcs, extractSourceMappingUrls, consolidateSourceMaps } from './sourceMapProbe.js';
 
 test('isSourceMap accepts a real Source Map v3 and rejects the SPA HTML fallback', () => {
   const real = JSON.stringify({ version: 3, file: 'app.js', sources: ['src/app.ts'], sourcesContent: ['const x=1'], mappings: 'AAAA,SAAS' });
@@ -29,4 +29,18 @@ test('extractSourceMappingUrls resolves a same-origin comment ref and skips inli
   assert.deepEqual(urls, ['https://target.test/assets/index-abc123.js.map']);
   // Inline base64 maps are already in the bundle — not separately exposed.
   assert.deepEqual(extractSourceMappingUrls('x\n//# sourceMappingURL=data:application/json;base64,eyJ9\n', 'https://target.test/a.js'), []);
+});
+
+test('several exposed maps collapse into one finding that still names every file', () => {
+  const mk = (path: string) => ({ path, status: 200, exposed: true, meta: { title: `Exposed JavaScript source map (${path})`, severity: 'low' as const, description: 'd', fix: 'f' } });
+  const one = consolidateSourceMaps([mk('/a.js.map')]);
+  assert.equal(one.length, 1);
+  assert.equal(one[0].meta.title, 'Exposed JavaScript source map (/a.js.map)', 'a single map keeps its original title');
+
+  const many = consolidateSourceMaps(['/a.js.map', '/b.js.map', '/c.js.map', '/d.js.map', '/e.js.map'].map(mk));
+  assert.equal(many.length, 1, 'one finding, scored once');
+  assert.equal(many[0].meta.title, 'Exposed JavaScript source maps (5 files)');
+  for (const p of ['/a.js.map', '/e.js.map']) assert.ok(many[0].meta.description.includes(p));
+  assert.equal(many[0].meta.severity, 'low');
+  assert.deepEqual(consolidateSourceMaps([]), []);
 });

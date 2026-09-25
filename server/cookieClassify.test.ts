@@ -73,3 +73,15 @@ test('a double-submit CSRF token is exempt from HttpOnly but stays a session coo
   assert.equal(isCsrfToken('csrf_sessionid'), false);
   assert.equal(isCsrfToken('theme'), false);
 });
+
+// Seen on github.com, cloudflare.com and wikipedia.org in the live
+// false-positive run, each surfacing as a MEDIUM "missing HttpOnly" finding.
+test('analytics cookies from the 2026-09-25 live run are recognized', () => {
+  for (const n of ['_octo', 'kndctr_8AD56F28618A50850A495FB6_AdobeOrg_identity', 'AMCV_8AD56F28618A50850A495FB6%40AdobeOrg', 'cfz_google-analytics_v4', 'cfz_adobe', 'NetworkProbeLimit']) {
+    assert.equal(classifyCookie(n), 'analytics', n);
+  }
+  // The new patterns must not swallow real session cookies.
+  for (const n of ['octo_session', 'identity_token', 'sessionid', 'connect.sid']) {
+    assert.equal(classifyCookie(n), 'session', n);
+  }
+});

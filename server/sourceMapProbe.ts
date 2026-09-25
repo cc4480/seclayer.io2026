@@ -131,5 +131,27 @@ export async function probeExposedSourceMaps(
       },
     });
   }
-  return out;
+  return consolidateSourceMaps(out);
+}
+
+// Several exposed maps are ONE decision (the build ships source maps), not N
+// separate weaknesses. Reported one-per-file, a site shipping maps for five
+// chunks lost 25 points for it (developer.mozilla.org in the 2026-09-25 live
+// run). Collapse them into a single finding that still lists every file.
+export function consolidateSourceMaps(entries: ExposedPathEntry[]): ExposedPathEntry[] {
+  if (entries.length <= 1) return entries;
+  const paths = entries.map((e) => e.path);
+  const shown = paths.slice(0, 10);
+  const more = paths.length > shown.length ? `, and ${paths.length - shown.length} more` : "";
+  return [{
+    path: paths[0],
+    status: 200,
+    exposed: true,
+    meta: {
+      title: `Exposed JavaScript source maps (${paths.length} files)`,
+      severity: "low",
+      description: `${paths.length} JavaScript source maps are publicly served (${shown.join(", ")}${more}). Source maps reconstruct the ORIGINAL, un-minified source of each bundle — including comments, internal structure, file/route names, and logic the minified bundle obscured — which hands a reverse engineer your real code with no effort.`,
+      fix: entries[0].meta.fix,
+    },
+  }];
 }
