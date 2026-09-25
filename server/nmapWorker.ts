@@ -7,7 +7,7 @@
 import { db } from "./db.js";
 import * as scanEvents from "./scanEvents.js";
 import { resolveNmapTarget } from "./nmap/resolve.js";
-import { runNmap } from "./nmap/run.js";
+import { runNmap, killNmapProcess } from "./nmap/run.js";
 import { parseNmapXml } from "./nmap/parseXml.js";
 import { compileNmapResult } from "./nmap/compile.js";
 import { nmapVersionString } from "./nmap/detect.js";
@@ -18,6 +18,11 @@ async function isCanceled(scanId: string): Promise<boolean> {
 
 // Same cadence as scanWorker's lease refresh, well inside STALE_LEASE_MS.
 const LEASE_REFRESH_MS = 30 * 1000;
+// A cancel request can land on any replica, but only the replica running the
+// scan holds the nmap process. The owner polls for a cancellation made
+// elsewhere and kills its own process, instead of letting nmap run to its
+// 30-minute timeout for a result that will be discarded.
+const CANCEL_POLL_MS = 5 * 1000;
 
 export async function processNmapScanJob(scanId: string): Promise<void> {
   // Hold the lease for the whole run so recovery on another replica (boot or
@@ -25,11 +30,32 @@ export async function processNmapScanJob(scanId: string): Promise<void> {
   void db.touchNmapScan(scanId).catch(() => {});
   const lease = setInterval(() => { void db.touchNmapScan(scanId).catch(() => {}); }, LEASE_REFRESH_MS);
   lease.unref?.();
+  const stopCancelWatch = watchForCancel(scanId, isCanceled, killNmapProcess);
   try {
     await runNmapScanJob(scanId);
   } finally {
     clearInterval(lease);
+    stopCancelWatch();
   }
+}
+
+// Polls for a cancellation and kills the process once one is seen. Returns a
+// stop function. Exported (with injectable checks) for tests.
+export function watchForCancel(
+  scanId: string,
+  canceled: (id: string) => Promise<boolean>,
+  kill: (id: string) => unknown,
+  intervalMs = CANCEL_POLL_MS,
+): () => void {
+  let killed = false;
+  const timer = setInterval(() => {
+    if (killed) return;
+    canceled(scanId)
+      .then((c) => { if (c && !killed) { killed = true; kill(scanId); } })
+      .catch(() => {});
+  }, intervalMs);
+  timer.unref?.();
+  return () => clearInterval(timer);
 }
 
 async function runNmapScanJob(scanId: string): Promise<void> {
