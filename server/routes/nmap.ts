@@ -121,7 +121,7 @@ export function registerNmapRoutes(app: express.Express, ctx: RouteContext) {
   // kills the real OS process (nmap is exactly one killable process, unlike
   // the AppSec scanner's many small in-flight HTTP probes).
   app.post("/api/nmap/scans/:id/cancel", requireAuth, asyncHandler(async (req, res) => {
-    const scan = (await db.cancelNmapScan(getUserId(req), req.params.id));
+    const scan = (await db.cancelNmapScan(getUserId(req), req.params.id, !config.freeMode));
     if (!scan) {
       return res.status(409).json({ status: "error", message: "This scan can no longer be canceled — it may already be complete, failed, or not exist." });
     }

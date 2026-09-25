@@ -281,6 +281,41 @@ test('cancelScan refunds the credit and stops the scan from ever reporting a res
   assert.equal((await db.getUser(u.id))!.credits, creditsBefore + 1, 'no double-refund');
 });
 
+test('cancelScan refunds nothing in free mode, where the scan was never charged', async () => {
+  const u = (await db.getOrCreateUser('cancel-free@test.io'));
+  const creditsBefore = (await db.getUser(u.id))!.credits;
+
+  // Create-then-cancel repeatedly used to mint a credit each time.
+  for (let i = 0; i < 3; i++) {
+    const scan = (await db.createScan(u.id, `https://free-${i}.test`));
+    const canceled = (await db.cancelScan(u.id, scan.id, false));
+    assert.equal(canceled!.status, 'canceled');
+  }
+  assert.equal((await db.getUser(u.id))!.credits, creditsBefore, 'no credits minted');
+});
+
+test('concurrent cancels of one scan refund exactly once', async () => {
+  const u = (await db.getOrCreateUser('cancel-race@test.io'));
+  const creditsBefore = (await db.getUser(u.id))!.credits;
+  const scan = (await db.createScan(u.id, 'https://race.test'));
+
+  await Promise.all([db.cancelScan(u.id, scan.id), db.cancelScan(u.id, scan.id), db.cancelScan(u.id, scan.id)]);
+  assert.equal((await db.getUser(u.id))!.credits, creditsBefore + 1);
+});
+
+test('the stuck-scan sweep in free mode fails scans without refunding or promising a refund', async () => {
+  const u = (await db.getOrCreateUser('recover-free@test.io'));
+  const scan = (await db.createScan(u.id, 'https://stuck-free.test'));
+  (await db.updateScan(scan.id, { status: 'scanning' }));
+  const creditsBefore = (await db.getUser(u.id))!.credits;
+
+  (await db.recoverStuckScans(false));
+  const after = (await db.getScan(scan.id))!;
+  assert.equal(after.status, 'failed');
+  assert.doesNotMatch(after.error || '', /refunded/);
+  assert.equal((await db.getUser(u.id))!.credits, creditsBefore);
+});
+
 test('cancelScan refuses to touch a scan that already reached a terminal state', async () => {
   const u = (await db.getOrCreateUser('cancel-terminal@test.io'));
   const completed = (await db.createScan(u.id, 'https://done.test'));

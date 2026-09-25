@@ -170,7 +170,7 @@ export function registerScanRoutes(app: express.Express, ctx: RouteContext) {
   // flight; the credit is refunded (see db.cancelScan). Does not abort
   // in-flight network probes — see the doc comment on db.cancelScan.
   app.post("/api/scans/:id/cancel", requireAuth, asyncHandler(async (req, res) => {
-    const scan = (await db.cancelScan(getUserId(req), req.params.id));
+    const scan = (await db.cancelScan(getUserId(req), req.params.id, !config.freeMode));
     if (!scan) {
       return res.status(409).json({ status: "error", message: "This scan can no longer be canceled — it may already be complete, failed, or not exist." });
     }

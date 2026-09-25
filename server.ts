@@ -63,11 +63,11 @@ async function startServer() {
     // Additive columns that post-date schema.sql. Still awaited before recovery
     // so the query below cannot run against a table missing heartbeatAt.
     await db.ensureScanLeaseSchema();
-    const recovered = (await db.recoverStuckScans());
+    const recovered = (await db.recoverStuckScans(!config.freeMode));
     if (recovered > 0) {
       console.log(`[server] Recovered ${recovered} scan(s) left mid-flight by a prior process — marked failed and refunded.`);
     }
-    const recoveredNmap = (await db.recoverStuckNmapScans());
+    const recoveredNmap = (await db.recoverStuckNmapScans(!config.freeMode));
     if (recoveredNmap > 0) {
       console.log(`[server] Recovered ${recoveredNmap} network reconnaissance scan(s) left mid-flight by a prior process — marked failed and refunded.`);
     }

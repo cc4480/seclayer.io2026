@@ -12,3 +12,11 @@
 // as dead. Comfortably longer than the heartbeat interval so a slow tick, a
 // long probe or a brief database blip never orphans a healthy scan.
 export const STALE_LEASE_MS = 5 * 60 * 1000;
+
+// Shown on a scan failed by the boot-time stuck-scan sweep. Only promises a
+// refund when one was actually made (none in free mode — nothing was charged).
+export function interruptedMessage(refunded: boolean): string {
+  return refunded
+    ? 'This scan was interrupted by a server restart and could not be resumed. Your credit has been refunded — please launch a new scan.'
+    : 'This scan was interrupted by a server restart and could not be resumed. Please launch a new scan.';
+}

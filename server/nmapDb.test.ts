@@ -102,6 +102,14 @@ test('cancelNmapScan refunds the credit, is scoped to the owner, and refuses a t
   assert.equal((await db.getUser(owner.id))!.credits, creditsBefore + 1);
 });
 
+test('cancelNmapScan refunds nothing in free mode', async () => {
+  const u = (await db.getOrCreateUser('nmap-cancel-free@test.io'));
+  const creditsBefore = (await db.getUser(u.id))!.credits;
+  const scan = (await db.createNmapScan(u.id, 'https://free.test'));
+  assert.equal((await db.cancelNmapScan(u.id, scan.id, false))!.status, 'canceled');
+  assert.equal((await db.getUser(u.id))!.credits, creditsBefore);
+});
+
 test('hasInFlightNmapScan reflects only queued/scanning rows for that user', async () => {
   const u = (await db.getOrCreateUser('nmap-inflight@test.io'));
   assert.equal((await db.hasInFlightNmapScan(u.id)), false);

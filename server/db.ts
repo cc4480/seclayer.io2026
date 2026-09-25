@@ -21,7 +21,7 @@ import type { PgPool } from './pg/pgClient.js';
 // Re-exported so existing importers of `STALE_LEASE_MS` from db.js keep working.
 // It is defined in a leaf module (not here) to avoid a db.ts <-> pgDb.ts import
 // cycle — see scanLeaseConstants.ts for why.
-import { STALE_LEASE_MS } from './scanLeaseConstants.js';
+import { STALE_LEASE_MS, interruptedMessage } from './scanLeaseConstants.js';
 export { STALE_LEASE_MS };
 
 const DB_FILE = process.env.DB_PATH || path.join(process.cwd(), 'data.sqlite');
@@ -518,7 +518,9 @@ class SqliteDb {
   // fresh database can be stood up from code rather than from a hand-run script.
   async applySchema(): Promise<void> {}
 
-  async recoverStuckScans(): Promise<number> {
+  // refund=false in free mode, where launching a scan charged nothing — a
+  // refund there would mint credits out of thin air (see routes' freeMode gate).
+  async recoverStuckScans(refund = true): Promise<number> {
     // Only scans NOBODY is still working on. The owning process refreshes
     // heartbeatAt while it holds the scan (see touchScan), so a lease older than
     // STALE_LEASE_MS means that process is gone.
@@ -545,12 +547,12 @@ class SqliteDb {
         const claimed = this.db.prepare(
           "UPDATE scans SET status = 'failed', error = ?, completedAt = ? WHERE id = ? AND status IN ('queued', 'scanning', 'analyzing')"
         ).run(
-          'This scan was interrupted by a server restart and could not be resumed. Your credit has been refunded — please launch a new scan.',
+          interruptedMessage(refund),
           now,
           s.id
         );
         if (claimed.changes === 0) continue;
-        this._addCreditsSync(s.userId, 1, 'purchase');
+        if (refund) this._addCreditsSync(s.userId, 1, 'purchase');
       }
     });
     tx();
@@ -565,15 +567,18 @@ class SqliteDb {
   // each write) but does not abort in-flight network probes — the pipeline
   // has no cancellation token threaded through it, so any request already in
   // flight still runs to completion; its result is simply never persisted.
-  async cancelScan(userId: string, scanId: string): Promise<Scan | null> {
+  //
+  // The UPDATE is status-guarded so only the call that actually moves the scan
+  // out of flight refunds; refund=false in free mode, where nothing was charged.
+  async cancelScan(userId: string, scanId: string, refund = true): Promise<Scan | null> {
     const scan = await this.getScan(scanId);
     if (!scan || scan.userId !== userId) return null;
     if (!['queued', 'scanning', 'analyzing'].includes(scan.status)) return null;
     const now = new Date().toISOString();
     const tx = this.db.transaction(() => {
-      this.db.prepare("UPDATE scans SET status = 'canceled', error = ?, completedAt = ? WHERE id = ?")
+      const claimed = this.db.prepare("UPDATE scans SET status = 'canceled', error = ?, completedAt = ? WHERE id = ? AND status IN ('queued', 'scanning', 'analyzing')")
         .run('Canceled by user.', now, scanId);
-      this._addCreditsSync(userId, 1, 'purchase');
+      if (claimed.changes > 0 && refund) this._addCreditsSync(userId, 1, 'purchase');
     });
     tx();
     return (await this.getScan(scanId))!;
@@ -655,15 +660,15 @@ class SqliteDb {
   // killable process (see server/nmap/run.ts's killNmapProcess, invoked by the
   // route right after this returns) rather than only guarding against a stale
   // late write — nmap is exactly one OS process, so cancellation here is real.
-  async cancelNmapScan(userId: string, scanId: string): Promise<NmapScan | null> {
+  async cancelNmapScan(userId: string, scanId: string, refund = true): Promise<NmapScan | null> {
     const scan = await this.getNmapScan(scanId);
     if (!scan || scan.userId !== userId) return null;
     if (!['queued', 'scanning'].includes(scan.status)) return null;
     const now = new Date().toISOString();
     const tx = this.db.transaction(() => {
-      this.db.prepare("UPDATE nmap_scans SET status = 'canceled', error = ?, completedAt = ? WHERE id = ?")
+      const claimed = this.db.prepare("UPDATE nmap_scans SET status = 'canceled', error = ?, completedAt = ? WHERE id = ? AND status IN ('queued', 'scanning')")
         .run('Canceled by user.', now, scanId);
-      this._addCreditsSync(userId, 1, 'purchase');
+      if (claimed.changes > 0 && refund) this._addCreditsSync(userId, 1, 'purchase');
     });
     tx();
     return (await this.getNmapScan(scanId))!;
@@ -671,24 +676,27 @@ class SqliteDb {
 
   // Mirrors recoverStuckScans — called once at boot to fail any nmap scan
   // orphaned by a crash/redeploy and refund the credit it spent.
-  async recoverStuckNmapScans(): Promise<number> {
+  async recoverStuckNmapScans(refund = true): Promise<number> {
     const stuck = this.db.prepare(
       "SELECT id, userId FROM nmap_scans WHERE status IN ('queued', 'scanning')"
     ).all() as Array<{ id: string; userId: string }>;
     if (stuck.length === 0) return 0;
     const now = new Date().toISOString();
+    let recovered = 0;
     const tx = this.db.transaction(() => {
       for (const s of stuck) {
-        this.db.prepare("UPDATE nmap_scans SET status = 'failed', error = ?, completedAt = ? WHERE id = ?").run(
-          'This scan was interrupted by a server restart and could not be resumed. Your credit has been refunded — please launch a new scan.',
+        const claimed = this.db.prepare("UPDATE nmap_scans SET status = 'failed', error = ?, completedAt = ? WHERE id = ? AND status IN ('queued', 'scanning')").run(
+          interruptedMessage(refund),
           now,
           s.id
         );
-        this._addCreditsSync(s.userId, 1, 'purchase');
+        if (claimed.changes === 0) continue;
+        if (refund) this._addCreditsSync(s.userId, 1, 'purchase');
+        recovered++;
       }
     });
     tx();
-    return stuck.length;
+    return recovered;
   }
 
   // --- Autofix sessions ---

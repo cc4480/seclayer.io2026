@@ -39,7 +39,7 @@ import type { PgPool, PgQueryable } from "./pgClient.js";
 // the cycle. The `Db` type import below is type-only (erased at runtime), so it
 // does NOT pull server/db.js in (which would instantiate SqliteDb and open the
 // SQLite file); it only makes tsc verify this adapter satisfies SqliteDb's contract.
-import { STALE_LEASE_MS } from "../scanLeaseConstants.js";
+import { STALE_LEASE_MS, interruptedMessage } from "../scanLeaseConstants.js";
 import type { Db } from "../db.js";
 
 // Every replica must contend on the SAME lock for the boot schema apply, so
@@ -119,7 +119,10 @@ export class PostgresDb implements Db {
   // credit atomically with the status change). Public addCredits wraps it in its
   // own transaction. Mirrors SqliteDb.addCredits' body exactly.
   private async _addCreditsWithin(q: PgQueryable, userId: string, amount: number, type: "purchase" | "scan_debit", stripeSessionId?: string): Promise<void> {
-    const user = rowToUser(await this.get("SELECT * FROM users WHERE id = ?", [userId], q));
+    // FOR UPDATE: this is a read-modify-write of an absolute balance, so a
+    // concurrent refund, debit or webhook grant must wait rather than have its
+    // change overwritten (lost update).
+    const user = rowToUser(await this.get("SELECT * FROM users WHERE id = ? FOR UPDATE", [userId], q));
     if (!user) throw new Error("User not found");
     const newCredits = Math.max(0, user.credits + amount);
     await this.run("UPDATE users SET credits = ? WHERE id = ?", [newCredits, userId], q);
@@ -414,7 +417,7 @@ export class PostgresDb implements Db {
     await this.pool.query('ALTER TABLE monitored_targets ADD COLUMN IF NOT EXISTS claimedAt text');
   }
 
-  async recoverStuckScans(): Promise<number> {
+  async recoverStuckScans(refund = true): Promise<number> {
     // Only scans NOBODY still owns — see SqliteDb.recoverStuckScans for why.
     // Taking every in-flight scan unconditionally is correct on one instance and
     // destructive on several: any replica booting would fail and refund the
@@ -439,22 +442,24 @@ export class PostgresDb implements Db {
         // actually transitions the row out of an in-flight status refunds it.
         const claimed = await this.run(
           "UPDATE scans SET status = 'failed', error = ?, completedAt = ? WHERE id = ? AND status IN ('queued', 'scanning', 'analyzing')",
-          ["This scan was interrupted by a server restart and could not be resumed. Your credit has been refunded — please launch a new scan.", now, s.id], q);
+          [interruptedMessage(refund), now, s.id], q);
         if (claimed === 0) continue; // another replica already recovered it
-        await this._addCreditsWithin(q, s.userId, 1, "purchase");
+        if (refund) await this._addCreditsWithin(q, s.userId, 1, "purchase");
         recovered++;
       }
     });
     return recovered;
   }
-  async cancelScan(userId: string, scanId: string): Promise<Scan | null> {
+  // Status-guarded UPDATE: two concurrent cancels both pass the check above,
+  // but only the one whose UPDATE moves the row out of flight refunds.
+  async cancelScan(userId: string, scanId: string, refund = true): Promise<Scan | null> {
     const scan = await this.getScan(scanId);
     if (!scan || scan.userId !== userId) return null;
     if (!["queued", "scanning", "analyzing"].includes(scan.status)) return null;
     const now = new Date().toISOString();
     await this.tx(async (q) => {
-      await this.run("UPDATE scans SET status = 'canceled', error = ?, completedAt = ? WHERE id = ?", ["Canceled by user.", now, scanId], q);
-      await this._addCreditsWithin(q, userId, 1, "purchase");
+      const claimed = await this.run("UPDATE scans SET status = 'canceled', error = ?, completedAt = ? WHERE id = ? AND status IN ('queued', 'scanning', 'analyzing')", ["Canceled by user.", now, scanId], q);
+      if (claimed > 0 && refund) await this._addCreditsWithin(q, userId, 1, "purchase");
     });
     return (await this.getScan(scanId))!;
   }
@@ -516,29 +521,33 @@ export class PostgresDb implements Db {
       [m.status, m.resolvedIp ?? null, m.nmapVersion ?? null, m.result ? JSON.stringify(m.result) : null, m.rawXml ?? null, m.error ?? null, m.startedAt ?? null, m.completedAt ?? null, id]);
     return (await this.getNmapScan(id))!;
   }
-  async cancelNmapScan(userId: string, scanId: string): Promise<NmapScan | null> {
+  async cancelNmapScan(userId: string, scanId: string, refund = true): Promise<NmapScan | null> {
     const scan = await this.getNmapScan(scanId);
     if (!scan || scan.userId !== userId) return null;
     if (!["queued", "scanning"].includes(scan.status)) return null;
     const now = new Date().toISOString();
     await this.tx(async (q) => {
-      await this.run("UPDATE nmap_scans SET status = 'canceled', error = ?, completedAt = ? WHERE id = ?", ["Canceled by user.", now, scanId], q);
-      await this._addCreditsWithin(q, userId, 1, "purchase");
+      const claimed = await this.run("UPDATE nmap_scans SET status = 'canceled', error = ?, completedAt = ? WHERE id = ? AND status IN ('queued', 'scanning')", ["Canceled by user.", now, scanId], q);
+      if (claimed > 0 && refund) await this._addCreditsWithin(q, userId, 1, "purchase");
     });
     return (await this.getNmapScan(scanId))!;
   }
-  async recoverStuckNmapScans(): Promise<number> {
+  async recoverStuckNmapScans(refund = true): Promise<number> {
     const stuck = await this.all("SELECT id, userId FROM nmap_scans WHERE status IN ('queued', 'scanning')");
     if (stuck.length === 0) return 0;
     const now = new Date().toISOString();
+    let recovered = 0;
     await this.tx(async (q) => {
       for (const s of stuck) {
-        await this.run("UPDATE nmap_scans SET status = 'failed', error = ?, completedAt = ? WHERE id = ?",
-          ["This scan was interrupted by a server restart and could not be resumed. Your credit has been refunded — please launch a new scan.", now, s.id], q);
-        await this._addCreditsWithin(q, s.userId, 1, "purchase");
+        // Status-guarded claim so concurrently booting replicas refund once.
+        const claimed = await this.run("UPDATE nmap_scans SET status = 'failed', error = ?, completedAt = ? WHERE id = ? AND status IN ('queued', 'scanning')",
+          [interruptedMessage(refund), now, s.id], q);
+        if (claimed === 0) continue;
+        if (refund) await this._addCreditsWithin(q, s.userId, 1, "purchase");
+        recovered++;
       }
     });
-    return stuck.length;
+    return recovered;
   }
   async hasInFlightNmapScan(userId: string): Promise<boolean> {
     return !!(await this.get("SELECT 1 FROM nmap_scans WHERE userId = ? AND status IN ('queued', 'scanning') LIMIT 1", [userId]));
