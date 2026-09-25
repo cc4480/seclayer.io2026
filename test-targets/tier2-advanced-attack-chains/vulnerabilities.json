@@ -63,16 +63,6 @@
       "actualResult": "DETECTED — Broken Object Level Authorization, HIGH, confidence:high, real evidence, when scanned with two bolaIdentities (alice's JWT → doc 1001, bob's JWT → doc 1002). Worked on the very first scan, no fix needed — same shape as Tier 1's proven invoice IDOR."
     },
     {
-      "id": "T2-RaceCondition-001",
-      "type": "Race Condition in Fund Transfer",
-      "endpoint": "POST /api/transfer",
-      "cwe": "CWE-362",
-      "severity": "High",
-      "expectSeclayerFinding": "none",
-      "actualResult": "NOT DETECTED, confirmed — no probe exists for this class, by deliberate design.",
-      "notes": "Considered and rejected building a generic concurrent-request race prober. Proving a race condition REQUIRES actually causing the double-spend/inconsistent state on the target — firing concurrent duplicate financial-transfer requests at an arbitrary production target risks real, un-reversible financial damage, not just a proof-of-concept read. This is fundamentally different from every other active probe in this codebase (BOLA/NoSQLi/XXE/JWT all prove themselves via a read, an OOB callback, or a response differential, never by completing a mutating financial operation). Documented as an intentional scope boundary consistent with the product's 'never writes or degrades the target' guarantee, not an oversight."
-    },
-    {
       "id": "T2-WeakCrypto-001",
       "type": "Insecure Cryptography — Weak Random Token",
       "endpoint": "POST /api/forgot-password",
@@ -98,11 +88,6 @@
       "id": "T2-NC-003",
       "description": "Server-sourced price, ignores client-supplied price — should not honor a manipulated price",
       "endpoint": "POST /api/checkout-safe"
-    },
-    {
-      "id": "T2-NC-004",
-      "description": "Atomic (no yield point between check and deduct) — should not allow a double-spend under concurrent requests",
-      "endpoint": "POST /api/transfer-safe"
     }
   ]
 }

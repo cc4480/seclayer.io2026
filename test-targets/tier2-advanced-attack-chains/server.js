@@ -23,7 +23,6 @@ app.use(require('./routes/admin'));            // T2-PrivEsc-001 + T2-NC-002
 app.use(require('./routes/upload'));           // T2-XXE-001
 app.use(require('./routes/checkout'));         // T2-BizLogic-001 + T2-NC-003
 app.use(require('./routes/documents'));        // T2-HorzPrivEsc-001
-app.use(require('./routes/transfer'));         // T2-RaceCondition-001 + T2-NC-004
 app.use(require('./routes/passwordReset'));    // T2-WeakCrypto-001 + T2-NC-001
 app.use(require('./routes/restoreSession'));   // T2-Deser-001 (adapted: prototype pollution)
 

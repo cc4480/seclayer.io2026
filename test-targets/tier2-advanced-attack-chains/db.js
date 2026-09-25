@@ -16,13 +16,4 @@ const DOCUMENTS = {
   1002: { id: 1002, owner: 'bob', title: 'Bob Project Plan', content: 'Confidential — bob-only planning notes.' },
 };
 
-// Reset before each test run so /api/transfer's balance is repeatable. A
-// SINGLE stable object, mutated in place (never reassigned) — every module
-// that destructures ACCOUNTS at require-time keeps a reference to the same
-// object, so resetAccounts()'s changes are actually visible everywhere.
-const ACCOUNTS = { 1: { id: 1, balance: 100 } };
-function resetAccounts() {
-  ACCOUNTS[1].balance = 100;
-}
-
-module.exports = { USERS, PRODUCTS, DOCUMENTS, ACCOUNTS, resetAccounts };
+module.exports = { USERS, PRODUCTS, DOCUMENTS };

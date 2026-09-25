@@ -1,6 +1,6 @@
 # Tier 2 — Advanced Attack Chains Test Fixture
 
-Real, working Express + JWT app with 8 genuinely vulnerable endpoints and 4
+Real, working Express + JWT app with 7 genuinely vulnerable endpoints and 3
 negative controls (see `vulnerabilities.json`), adapted from
 `~/Downloads/vulnapps/TIER2_ADVANCED_ATTACK_CHAINS_PRD.md`. Same approach as
 `test-targets/tier1-owasp-foundation`: real code, not simulated responses,
@@ -61,9 +61,8 @@ npm start                    # listens on 127.0.0.1:4102
 
 `vulnerabilities.json`'s `actualResult`/`notes` fields on each entry are the
 real, observed outcome — not a prediction. Final tally, after investigating
-every gap ("find out why, then fix it" — same discipline as Tier 1): **7/8
-detected with real evidence; 1/8 (the race condition) a deliberate,
-documented scope boundary, not a bug.**
+every gap ("find out why, then fix it" — same discipline as Tier 1): **7/7
+detected with real evidence.**
 
 | ID | Result | Notes |
 |---|---|---|
@@ -74,19 +73,12 @@ documented scope boundary, not a bug.**
 | T2-WeakCrypto-001 (weak reset token) | ✅ **Detected** (new capability) | New `server/weakTokenScan.ts` — scans JSON responses the param-fuzzer captures for short/low-entropy security-token fields. Wired into `server/paramFuzzer.ts` + `server/scanner.ts` |
 | T2-BizLogic-001 (price manipulation) | ✅ **Detected** (new capability) | New `server/priceManipulationProbe.ts` — two checkout requests differing only in unit price; if the charge total tracks the client price (keyed on the computed price×qty, so a plain echo can't false-fire) the server trusts client pricing. Non-destructive: sends no payment instrument and no confirmation, so it elicits at most a quote, never a real charge. Aggressive+owned. |
 | T2-Deser-001 (prototype pollution) | ✅ **Detected** (new capability) | New `server/prototypePollutionProbe.ts` — proves it non-destructively via the benign `json spaces` formatting gadget (a request flips the app's JSON output compact→indented), gated to the aggressive+ownership tier, with a best-effort revert. The "trigger a real side effect" concern is real but here the effect is purely cosmetic whitespace and self-heals on restart — an acceptable trade unlike the two below. Note: modern Express (4.21.2) patched its *own* json-spaces read, so the observable is the app's own unguarded config read (see `vulnerabilities.json`). |
-| T2-RaceCondition-001 | ⛔ **Not detected — by design** | Proving it requires actually causing a double-spend via concurrent requests against a real financial endpoint — same non-destructive boundary. Not built. |
 
-**Why the one remaining vulnerability is deliberately left undetected.**
-Every active probe in this codebase (BOLA, NoSQLi, XXE, JWT, weak-token,
-prototype pollution, and now price tampering) proves itself through a *read*,
-an out-of-band callback, or a response differential — never by completing a
-state-mutating write with real, irreversible consequences. Two candidates
-that *looked* like they belonged in the "can't do it safely" bucket turned
-out to have a safe proof and were built: prototype pollution (proof is a
-cosmetic, self-healing formatting change) and price tampering (proof reads the
-server's computed total without ever sending a payment instrument or
-confirmation, so no charge can complete). The one genuine holdout is the race
-condition: its ONLY proof is actually causing the concurrent double-spend —
-mutating a real balance on whatever target Seclayer is pointed at. There is no
-read-only or reversible version, so it stays a documented boundary. See
-`notes` in `vulnerabilities.json`.
+**Removed: race condition (T2-RaceCondition-001) and its control (T2-NC-004).**
+Every active probe in this codebase proves itself through a *read*, an
+out-of-band callback, or a response differential — never by completing a
+state-mutating write with real, irreversible consequences. A race condition's
+only proof is actually causing a concurrent double-spend on the target, so
+Seclayer deliberately has no probe for it. The planted `/api/transfer` endpoint
+and its atomic `/api/transfer-safe` control only ever measured that known
+scope boundary, so they were removed from the fixture (2026-09-25).
