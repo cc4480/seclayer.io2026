@@ -28,6 +28,7 @@ import { registerAutofixRoutes } from './server/routes/autofix.js';
 import { registerWellKnownRoutes } from './server/routes/wellKnown.js';
 import { accessLog } from './server/accessLog.js';
 import { clientIpMiddleware } from './server/clientIp.js';
+import { originLock } from './server/originLock.js';
 import { securityHeaders } from './server/securityHeaders.js';
 import { asyncHandler } from './server/asyncHandler.js';
 import type { RouteContext } from './server/routes/context.js';
@@ -103,6 +104,10 @@ async function startServer() {
   // Cloudflare path and the direct *.up.railway.app domain), so trusting the
   // whole chain yields the real client. Elsewhere keep the single-hop default.
   if (config.isProd) app.set('trust proxy', process.env.RAILWAY_ENVIRONMENT ? true : 1);
+
+  // Refuse traffic that skipped Cloudflare once ORIGIN_AUTH_SECRET is set
+  // (see server/originLock.ts). First, before any logging or routing.
+  app.use(originLock(process.env.ORIGIN_AUTH_SECRET));
 
   // Swap Cloudflare's edge node for the real visitor (see server/clientIp.ts).
   // First, so the access log and every per-IP rate limit see the resolved IP.
