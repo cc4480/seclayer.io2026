@@ -13,13 +13,6 @@ db.exec(`
     role TEXT NOT NULL DEFAULT 'user',
     phone TEXT
   );
-  CREATE TABLE password_resets (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    email TEXT NOT NULL,
-    token TEXT NOT NULL,
-    locale TEXT NOT NULL,
-    expires INTEGER NOT NULL
-  );
   CREATE TABLE sms_verifications (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     phone TEXT NOT NULL,

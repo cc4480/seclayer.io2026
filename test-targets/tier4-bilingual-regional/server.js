@@ -30,7 +30,6 @@ app.get('/.env', (_req, res) => {
 });
 
 app.use(require('./routes/admin'));
-app.use(require('./routes/passwordReset'));
 app.use(require('./routes/checkout'));
 app.use(require('./routes/smsAuth'));
 app.use(require('./routes/merchants'));

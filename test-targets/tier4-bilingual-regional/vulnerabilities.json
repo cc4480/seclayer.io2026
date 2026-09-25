@@ -14,16 +14,6 @@
       "notes": "Initially MISSED: nothing in the scanner ever compared the SAME resource's auth outcome across two different paths — BOLA compares two IDENTITIES on one path, this needed comparing two PATHS for one (anonymous) caller. Built new server/i18nProbe.ts's probeI18nAuthBypass(): for every crawler-discovered path carrying an /en/ or /es/ segment, fetch it with no credentials; if that's gated (401/403), fetch the locale-swapped sibling ALSO with no credentials, and flag if the sibling returns 200. Deliberately symmetric (works whichever locale happens to be the buggy one, not hardcoded to 'en correct, es broken'). Read-only, two GETs, no state mutation — gated behind verified ownership like the other active probes since it's new requests, but otherwise as safe as the JWT/BOLA differentials it's modeled on. Re-verified detecting on the live scan."
     },
     {
-      "id": "T4-Token-Reuse-001",
-      "type": "Bilingual Password Reset Token Reuse",
-      "endpoint": "POST /api/es/auth/forgot-password issues a token redeemable via POST /api/en/auth/reset-password",
-      "cwe": "CWE-613",
-      "severity": "High",
-      "expectSeclayerFinding": "none",
-      "actualResult": "NOT DETECTED, confirmed — no probe exists for this class, by deliberate design.",
-      "notes": "Manually verified working (a token issued under /api/es/auth/forgot-password is accepted by /api/en/auth/reset-password, and rejected by the locale-bound *-safe pair). Considered and rejected building a generic cross-locale-reset-redemption probe for two independent reasons, either alone sufficient: (1) PROVING it requires actually completing a password change — a real mutating action with a real consequence (the account's legitimate owner is locked out of their own current password) — the same non-destructive boundary established for Tier 2's price-manipulation/prototype-pollution/race-condition findings. (2) Even setting that aside, this is fundamentally unobservable to a real black-box scanner: in the real world the token is delivered by email, which the scanner has no access to; this fixture only makes the token visible by echoing it in the API response, purely for local testability (same convention as Tier 1's weak-session-token fixture), not because a real attacker could ever see it this way. Documented as an intentional scope boundary."
-    },
-    {
       "id": "T4-Price-Manip-001",
       "type": "Regional Price Manipulation (USD vs MXN)",
       "endpoint": "POST /api/checkout",
