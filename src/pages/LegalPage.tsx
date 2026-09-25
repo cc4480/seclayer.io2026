@@ -16,7 +16,7 @@ interface LegalPageProps {
 }
 
 const LAST_UPDATED = 'September 1, 2026';
-const CONTACT = 'c.c4480131515@gmail.com';
+const CONTACT = 'hello@seclayer.app';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
