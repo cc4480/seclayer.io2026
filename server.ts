@@ -400,8 +400,12 @@ async function startServer() {
 process.on('unhandledRejection', (reason) => {
   console.error('[server] Unhandled promise rejection:', reason);
 });
+// After an uncaught exception the process state is undefined (half-applied
+// writes, leaked locks, a dead worker loop), so log and exit and let the
+// platform restart a clean process rather than keep serving from it.
 process.on('uncaughtException', (err) => {
-  console.error('[server] Uncaught exception:', err);
+  console.error('[server] Uncaught exception — exiting:', err);
+  process.exit(1);
 });
 
 // Global safety catch

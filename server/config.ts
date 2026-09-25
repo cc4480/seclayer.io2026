@@ -105,7 +105,7 @@ export const config = {
   // recommend precisely that.) Use a release tag people are meant to see, e.g.
   // "v2.1.0". Operators who need the exact build read buildId() from the boot
   // log, which only someone with platform access can see.
-  appVersion: clean(process.env.APP_VERSION) || 'dev',
+  appVersion: clean(process.env.APP_VERSION) || (process.env.NODE_ENV === 'production' ? 'public beta' : 'dev'),
   appUrl: clean(process.env.APP_URL, 'MY_APP_URL')?.replace(/\/+$/, ''),
   deepseekConfigured: !!clean(process.env.DEEPSEEK_API_KEY, 'MY_DEEPSEEK_API_KEY'),
   // "Sign in with Google" (Google Identity Services). Public value — it ships in

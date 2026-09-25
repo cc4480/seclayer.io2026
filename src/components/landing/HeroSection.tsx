@@ -25,7 +25,7 @@ export default function HeroSection({ onStartTrial }: { onStartTrial: (initialUr
           className="inline-flex items-center space-x-2 bg-[#22c55e]/10 border border-[#22c55e]/20 rounded py-1.5 px-3 mb-8"
         >
           <span className="w-2 h-2 rounded-full bg-[#22c55e] animate-pulse" />
-          <span className="text-[#22c55e] font-mono text-xs uppercase tracking-widest pl-1">Seclayer v2.0 is now live</span>
+          <span className="text-[#22c55e] font-mono text-xs uppercase tracking-widest pl-1">Free public beta is live</span>
         </motion.div>
 
         <motion.h1

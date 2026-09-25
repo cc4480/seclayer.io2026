@@ -10,6 +10,7 @@ import { computeNextRun } from "../schedule.js";
 import { activeProbesUnlocked } from "../activeProbeGate.js";
 import { createCheckoutSession, isStripeConfigured } from "../stripe.js";
 import { asyncHandler } from "../asyncHandler.js";
+import { rateLimit } from "../rateLimit.js";
 import type { RouteContext } from "./context.js";
 
 export function registerAccountRoutes(app: express.Express, ctx: RouteContext) {
@@ -143,7 +144,16 @@ export function registerAccountRoutes(app: express.Express, ctx: RouteContext) {
   // the worker uses (credit check + deduct, SSRF re-validation, active-probe
   // gating), then reset the countdown to the next automated run so an on-demand
   // scan doesn't cause an immediate duplicate on the next tick.
-  app.post("/api/monitoring/:id/scan-now", requireAuth, asyncHandler(async (req, res) => {
+  // Same per-user fairness gate as POST /api/scans — this launches a full scan
+  // in-process, so without it the scan limiter could be bypassed from here.
+  const scanNowLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 10,
+    keyPrefix: "scan-now-user",
+    keyFrom: (req) => getUserId(req) || undefined,
+    message: "Scan rate limit reached. Please wait a moment before launching more scans.",
+  });
+  app.post("/api/monitoring/:id/scan-now", requireAuth, scanNowLimiter, asyncHandler(async (req, res) => {
     const userId = getUserId(req);
     const target = (await db.getMonitoredTarget(userId, req.params.id));
     if (!target) {

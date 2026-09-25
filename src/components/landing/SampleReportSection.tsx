@@ -3,7 +3,7 @@ export default function SampleReportSection() {
   return (
     <div className="max-w-4xl mx-auto py-24 px-6">
       <div className="text-center mb-12">
-        <p className="text-[#22c55e] font-mono text-xs uppercase tracking-widest mb-3">Live Sample Report</p>
+        <p className="text-[#22c55e] font-mono text-xs uppercase tracking-widest mb-3">Example Report</p>
         <h2 className="text-3xl font-mono tracking-tighter font-extrabold text-white">Inspect an Audited Posture Output</h2>
         <p className="text-[#a1a1aa] text-xs font-mono mt-3">Click on the sample report below to view executive summaries, risk severities, and developer recommended fixes.</p>
       </div>
@@ -20,7 +20,7 @@ export default function SampleReportSection() {
                 High Risk Posture
               </span>
             </div>
-            <p className="text-[#52525b] text-xs mt-1.5 font-mono">Assessed: 2026-05-24 • 1 Credit Consumed</p>
+            <p className="text-[#52525b] text-xs mt-1.5 font-mono">Illustrative example • fictional target</p>
           </div>
           <div className="flex items-center space-x-3 shrink-0">
             <div className="text-right">
