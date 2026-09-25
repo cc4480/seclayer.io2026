@@ -162,9 +162,15 @@ export async function fuzzDiscoveredTargets(
   const emit = opts.emit;
   // Budgets are a touch higher in aggressive mode to leave room for mined
   // (wordlist-guessed) parameters and the slow-but-bounded time-based SQLi pass.
-  const MAX_REQUESTS = aggressive ? 200 : 72;
+  //
+  // Sized from a measurement, not a guess: one full aggressive pass over the
+  // bundled vulnerable app (9 endpoints, 17 parameters, every class incl. the
+  // LDAP/XPath probes added 2026-09-15) takes ~450 requests. At 200/40s the
+  // budget ran out before the last endpoint's CRLF test, so parameters late in
+  // the crawl order were silently under-tested on any real site.
+  const MAX_REQUESTS = aggressive ? 500 : 72;
   const MAX_PARAMS_PER_TARGET = 8;
-  const DEADLINE = Date.now() + (aggressive ? 40000 : 22000); // wall-clock self-cap for slow targets
+  const DEADLINE = Date.now() + (aggressive ? 90000 : 22000); // wall-clock self-cap for slow targets
   const findings: any[] = [];
   const reported = new Set<string>(); // dedupe by testName+endpoint+param
   let budget = MAX_REQUESTS;
