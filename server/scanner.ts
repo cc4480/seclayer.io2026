@@ -103,17 +103,28 @@ export async function runDiagnostics(
   const authHeaders = parseAuthHeader(authHeader);
   Object.assign(headers, authHeaders);
 
+  // The session the crawl establishes, appended to authedFetch requests AFTER
+  // the crawl. Empty until then. Every authedFetch consumer is SAME-ORIGIN (the
+  // crawl itself, OpenAPI discovery, and templates all hit the scanned host), so
+  // carrying the target's own session here never leaks it cross-origin — unlike
+  // the firebase/bucket probes, which fetch third-party origins with plain
+  // `headers` on purpose. A real user-supplied auth Cookie is placed first and
+  // wins; the crawl session is appended after it.
+  let crawlSessionCookie = "";
+
   // Wrapper that injects the auth + scanner identity into crawler/template
   // requests, which otherwise only carry their own minimal headers.
-  const authedFetch = (u: string, init: RequestInit) =>
-    safeFetch(u, {
-      ...init,
-      headers: {
-        "User-Agent": headers["User-Agent"],
-        ...authHeaders,
-        ...((init.headers as Record<string, string>) || {}),
-      },
-    });
+  const authedFetch = (u: string, init: RequestInit) => {
+    const initHeaders = (init.headers as Record<string, string>) || {};
+    const cookieParts = [authHeaders["Cookie"], initHeaders["Cookie"], crawlSessionCookie].filter(Boolean);
+    const merged: Record<string, string> = {
+      "User-Agent": headers["User-Agent"],
+      ...authHeaders,
+      ...initHeaders,
+    };
+    if (cookieParts.length) merged["Cookie"] = cookieParts.join("; ");
+    return safeFetch(u, { ...init, headers: merged });
+  };
 
   // Passive recon of the root document: headers, cookies, SAST secrets, SCA
   // libraries, EASM perimeter, and sensitive paths. Returns the root HTML to
@@ -288,6 +299,11 @@ export async function runDiagnostics(
       const postCrawlHeaders: Record<string, string> = mergedCookie
         ? { ...headers, Cookie: mergedCookie }
         : headers;
+      // Also make the SAME-ORIGIN authedFetch consumers (OpenAPI discovery,
+      // templates) session-aware — they run after this point and would otherwise
+      // re-request with only the caller's headers. Cross-origin probes never use
+      // authedFetch, so this stays inside the same-origin boundary.
+      crawlSessionCookie = crawl.sessionCookie || "";
 
       // Exposed JavaScript source maps (passive, same-origin): a shipped .js.map
       // reconstructs the original un-minified source. Runs unconditionally like

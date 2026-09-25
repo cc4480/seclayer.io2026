@@ -1058,3 +1058,52 @@ test('SSRF probe proves server-side fetch by quoting the leaked internal banner'
     await new Promise<void>((r) => server.close(() => r()));
   }
 });
+
+test('OpenAPI discovery (authedFetch) inherits the crawl session, reaching a session-gated spec', async () => {
+  // The spec is served ONLY when the root session cookie is presented, and it
+  // declares GET /api/echo — an endpoint nothing links to, so it is reachable
+  // ONLY via in-session OpenAPI discovery. /api/echo reflects `q` unescaped, so a
+  // reflected-XSS finding there proves authedFetch carried the crawl's session
+  // into OpenAPI discovery (post-crawl, same-origin). Without the session the
+  // spec 401s, /api/echo is never discovered, and no such finding can appear.
+  const SESSION = 'appsess=SEKRIT';
+  const server = http.createServer((req, res) => {
+    const u = new URL(req.url || '/', 'http://127.0.0.1');
+    const inSession = (req.headers.cookie || '').includes(SESSION);
+    if (u.pathname === '/openapi.json') {
+      if (!inSession) { res.writeHead(401); return res.end('login required'); }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({
+        openapi: '3.0.0',
+        paths: { '/api/echo': { get: { parameters: [{ name: 'q', in: 'query' }] } } },
+      }));
+    }
+    if (u.pathname === '/api/echo') {
+      const q = u.searchParams.get('q') || '';
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      return res.end(`<!doctype html><html><body><div>echo: ${q}</div></body></html>`);
+    }
+    // Root establishes the session; links nothing (so /api/echo is spec-only).
+    res.writeHead(200, { 'Content-Type': 'text/html', 'Set-Cookie': `${SESSION}; Path=/` });
+    res.end('<!doctype html><html><body><h1>home</h1></body></html>');
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+  const port = (server.address() as any).port;
+
+  const prevEnv = process.env.NODE_ENV;
+  const prevAllow = process.env.SCAN_DEV_ALLOW_HOSTS;
+  try {
+    process.env.NODE_ENV = 'development';
+    process.env.SCAN_DEV_ALLOW_HOSTS = `127.0.0.1:${port}`;
+    const diag = await runDiagnostics(`http://127.0.0.1:${port}`, undefined, {
+      allowActiveProbes: true,
+      apiSchemaUrl: `http://127.0.0.1:${port}/openapi.json`,
+    });
+    const xss = (diag.redTeamFindings || []).find((f) => /XSS/i.test(f.testName) && /\/api\/echo/.test(f.testName));
+    assert.ok(xss, 'expected a reflected-XSS finding on /api/echo, reachable only via in-session OpenAPI discovery');
+  } finally {
+    if (prevEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = prevEnv;
+    if (prevAllow === undefined) delete process.env.SCAN_DEV_ALLOW_HOSTS; else process.env.SCAN_DEV_ALLOW_HOSTS = prevAllow;
+    await new Promise<void>((r) => server.close(() => r()));
+  }
+});
