@@ -304,6 +304,19 @@ export default function LoginModal({ onClose }: LoginModalProps) {
                 {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend code'}
               </button>
             </div>
+
+            {/* seclayer.app is a young sending domain: the code authenticates
+                (SPF, DKIM, DMARC pass) yet Outlook and Hotmail often file it in
+                Junk on reputation alone. A code in the junk folder looks like a
+                broken login, so say where to look. Same note as SecScan's. */}
+            <p
+              className="text-[10px] font-mono text-[#71717a] leading-relaxed border border-[#27272a] rounded px-3 py-2"
+              id="login-modal-spam-note"
+            >
+              <span className="text-[#a1a1aa]">Don't see it?</span> Check your spam or junk folder
+              &mdash; we're a new sender, so mail sometimes lands there. Marking it "Not spam" helps
+              the next one reach your inbox.
+            </p>
           </form>
         ) : (
           <>
