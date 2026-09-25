@@ -5,6 +5,7 @@
 //
 // Prereqs (all local, dev only):
 //   1. Seclayer dev server running with, in .env.local:
+//        DEV_SKIP_AUTH="true"                  (auto sign-in; opt-in since 2134f66)
 //        DEV_SKIP_DOMAIN_VERIFICATION="true"   (unlock active probes, no ownership proof)
 //        SCAN_DEV_ALLOW_HOSTS="127.0.0.1:4100" (let the SSRF guard reach the target)
 //        OOB_BASE_URL="http://127.0.0.1:3000"  (collaborator for the blind-SSRF probe)
@@ -91,7 +92,10 @@ async function main() {
   let final = null;
   for (let i = 0; i < 180; i++) {
     await sleep(2000);
-    const res = await fetch(`${BASE}/api/scans/${scan.id}`);
+    // A transient poll failure (keep-alive socket reset while the scan keeps
+    // running) must not abort the whole validation run; just poll again.
+    const res = await fetch(`${BASE}/api/scans/${scan.id}`).catch(() => null);
+    if (!res) continue;
     if (!res.ok) continue;
     const body = await res.json();
     const s = body.scan || body;

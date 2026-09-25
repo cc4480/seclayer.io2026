@@ -120,8 +120,10 @@ async function main() {
   let final = null;
   for (let i = 0; i < 180; i++) {
     await sleep(2000);
-    const res = await fetch(`${BASE}/api/scans/${scan.id}`, { headers: { Cookie: cookie } });
-    if (!res.ok) continue;
+    // A transient poll failure (keep-alive socket reset while the scan keeps
+    // running) must not abort the whole validation run; just poll again.
+    const res = await fetch(`${BASE}/api/scans/${scan.id}`, { headers: { Cookie: cookie } }).catch(() => null);
+    if (!res || !res.ok) continue;
     const body = await res.json();
     const s = body.scan || body;
     if (i > 0 && i % 15 === 0) console.log(`  …still ${s.status} (${i * 2}s elapsed)`);
