@@ -123,7 +123,10 @@ export function registerMcpRoutes(app: express.Express, ctx: RouteContext) {
         status: "failed",
         error: err?.message || "The scan could not be completed.",
       }));
-      res.status(500).json({ error: "Internal audit scanning failed", details: err.message, creditsRemaining });
+      // Full error to the server log only: an internal failure (database,
+      // DNS, upstream AI) can carry details that don't belong in an API response.
+      console.error(`[mcp] scan ${scan.id} failed:`, err);
+      res.status(500).json({ error: "Internal audit scanning failed", scanId: scan.id, creditsRemaining });
     }
   }));
 

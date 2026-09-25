@@ -128,7 +128,11 @@ export const config = {
   // with isProd by construction, but is spelled out explicitly (rather than
   // just referencing isProd) so this can never accidentally evaluate true in
   // a production build regardless of how the flag is later refactored.
-  devSkipAuth: process.env.NODE_ENV !== 'production' && process.env.DEV_SKIP_AUTH !== 'false',
+  //
+  // OPT-IN (DEV_SKIP_AUTH=true). It used to default on whenever NODE_ENV was
+  // not "production", so any deploy that forgot NODE_ENV (plain `npm start`
+  // sets nothing) signed every visitor in as the same account.
+  devSkipAuth: process.env.NODE_ENV !== 'production' && process.env.DEV_SKIP_AUTH === 'true',
   // Dev-only: unlock the ACTIVE red-team exploit probes (SQLi/XSS/cmd-injection/
   // SSRF/GraphQL/BOLA) WITHOUT the usual DNS/well-known domain-ownership proof, so
   // the probes can be exercised locally (e.g. against test-targets/vulnerable-app).

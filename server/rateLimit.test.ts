@@ -119,16 +119,16 @@ test('setRateLimitStore swaps the backend — a shared store (e.g. Redis) drives
   }
 });
 
-test('a store error fails OPEN (a Redis blip must not 500 every request)', async () => {
+test('a store error degrades to per-process limits — never a 500, never unlimited', async () => {
   const brokenStore: RateLimitStore = { async hit() { throw new Error('redis down'); } };
   const prev = setRateLimitStore(brokenStore);
   try {
-    const mw = rateLimit({ windowMs: 60_000, max: 1, keyPrefix: 'test-broken' });
-    for (let i = 0; i < 3; i++) {
-      const r = await invoke(mw);
-      assert.equal(r.nextCalled, true, 'requests pass through when the store errors');
-      assert.equal(r.statusCode, 200);
-    }
+    const mw = rateLimit({ windowMs: 60_000, max: 2, keyPrefix: 'test-broken' });
+    const results: Awaited<ReturnType<typeof invoke>>[] = [];
+    for (let i = 0; i < 4; i++) results.push(await invoke(mw));
+    assert.deepEqual(results.map((r) => r.nextCalled), [true, true, false, false],
+      'the first max requests pass, then the fallback limit applies');
+    assert.equal(results[3].statusCode, 429);
   } finally {
     setRateLimitStore(prev);
   }

@@ -136,6 +136,11 @@ function clientIp(req: Request): string {
 // (no email in the body), so there is nothing to bucket on and the handler's
 // own validation will reject it. Compose with an IP-keyed limiter rather than
 // replacing it — this is a second gate, not a substitute.
+let fallback: MemoryRateLimitStore | undefined;
+function fallbackStore(): MemoryRateLimitStore {
+  return (fallback ??= new MemoryRateLimitStore());
+}
+
 export function rateLimit(opts: {
   windowMs: number;
   max: number;
@@ -154,11 +159,13 @@ export function rateLimit(opts: {
     try {
       result = await activeStore.hit(key, opts.windowMs, opts.max);
     } catch (err) {
-      // Fail OPEN on a store error (e.g. a Redis blip): availability of the API
-      // matters more than strict limiting, and a shared-store outage must not
-      // 500 every request. Logged so the outage is visible.
-      console.warn('[rateLimit] store error — allowing request:', (err as any)?.message || err);
-      return next();
+      // Degrade to this process's own in-memory buckets on a store error (e.g.
+      // a database blip). Failing fully OPEN switched every limit off — sign-in
+      // brute-force protection included — for as long as the store was down;
+      // failing closed would 429 every request. Per-replica limits are looser
+      // (N replicas allow N x max) but still limits. Logged so it's visible.
+      console.warn('[rateLimit] store error — using per-process fallback:', (err as any)?.message || err);
+      result = await fallbackStore().hit(key, opts.windowMs, opts.max);
     }
 
     if (result.limited) {

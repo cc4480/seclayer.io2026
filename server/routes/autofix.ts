@@ -183,7 +183,10 @@ export function registerAutofixRoutes(app: express.Express) {
         sessionDone: calledDone || turnCapped,
       });
     } catch (err: any) {
-      res.status(500).json({ error: "Autofix turn failed.", details: err?.message || String(err) });
+      // Full error to the server log only: an upstream AI provider error can
+      // echo request details (even a masked key) that don't belong to the caller.
+      console.error("[autofix] turn failed:", err);
+      res.status(500).json({ error: "Autofix turn failed. Please retry; if it keeps failing, start a new session." });
     }
   }));
 }
