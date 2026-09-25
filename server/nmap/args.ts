@@ -4,6 +4,7 @@
 // catch internal bugs (a hostname slipping through instead of a resolved IP),
 // not to sanitize anything.
 import net from "node:net";
+import { STANDARD_PORT_SPEC } from "./ports.js";
 
 // Host-timeout ceilings (a resource cap, not a scope limit — nmap returns
 // whatever it has found so far if it's hit).
@@ -53,7 +54,7 @@ const FAST_SCRIPT_TIMEOUT = "60s";
 // version detection (-sV) and the NSE `vuln` scripts work either way.
 //
 // `deep` selects the exhaustive all-ports (-p-), uncapped-script, 25-min sweep;
-// the default is the fast top-1000-port, script-capped, 6-min scan.
+// the default is the fast top-1000 + high-risk-port, script-capped, 6-min scan.
 export function buildNmapArgs(
   targetIp: string,
   hostTimeoutMinutes?: number,
@@ -69,7 +70,7 @@ export function buildNmapArgs(
     : ["-sT", "-sV", "--unprivileged", "-Pn"];  // TCP connect + service/version, no raw sockets, skip discovery
   const portScope = deep
     ? ["-p-"]                                    // all 65535 ports — exhaustive, opt-in
-    : ["--top-ports", "1000"];                   // the 1000 most common ports — fast default
+    : ["-p", STANDARD_PORT_SPEC];                // top 1000 + high-risk service ports (see ports.ts)
   const scriptTiming = deep ? [] : ["--script-timeout", FAST_SCRIPT_TIMEOUT];
   return [
     ...portScope,

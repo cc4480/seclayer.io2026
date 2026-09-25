@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildNmapArgs, DEFAULT_HOST_TIMEOUT_MINUTES, DEEP_HOST_TIMEOUT_MINUTES, FAST_HOST_TIMEOUT_MINUTES, nmapProcessTimeoutMs } from './args.js';
+import { STANDARD_PORT_SPEC, HIGH_RISK_EXTRA_PORTS, TOP_1000_TCP } from './ports.js';
 
 // The process backstop and nmap's own --host-timeout used to be independent
 // constants (25m vs 30m). If the host-timeout were ever raised past the process
@@ -37,7 +38,7 @@ test('a deep scan gets a longer budget than a fast one, and NMAP_SCAN_TIMEOUT_MS
 test('buildNmapArgs defaults to the fast top-1000-port, script-capped scan', () => {
   const args = buildNmapArgs('203.0.113.10');
   assert.deepEqual(args, [
-    '--top-ports', '1000', '-sV', '-O', '--script', 'vuln',
+    '-p', STANDARD_PORT_SPEC, '-sV', '-O', '--script', 'vuln',
     '--script-timeout', '60s', '-T4',
     '--host-timeout', `${FAST_HOST_TIMEOUT_MINUTES}m`,
     '--stats-every', '10s', '-oX', '-', '203.0.113.10',
@@ -65,7 +66,7 @@ test('buildNmapArgs defaults to the privileged (SYN + OS) technique', () => {
 test('buildNmapArgs runs an unprivileged connect scan when raw sockets are unavailable', () => {
   const args = buildNmapArgs('203.0.113.10', DEFAULT_HOST_TIMEOUT_MINUTES, false);
   assert.deepEqual(args, [
-    '--top-ports', '1000', '-sT', '-sV', '--unprivileged', '-Pn', '--script', 'vuln',
+    '-p', STANDARD_PORT_SPEC, '-sT', '-sV', '--unprivileged', '-Pn', '--script', 'vuln',
     '--script-timeout', '60s', '-T4',
     '--host-timeout', `${DEFAULT_HOST_TIMEOUT_MINUTES}m`,
     '--stats-every', '10s', '-oX', '-', '203.0.113.10',
@@ -89,4 +90,21 @@ test('buildNmapArgs supports IPv6 literals', () => {
 
 test('buildNmapArgs refuses a hostname — the caller must resolve first', () => {
   assert.throws(() => buildNmapArgs('scan-me.test'), /must be a literal IP address/);
+});
+
+test('the standard scan covers the top 1000 ports AND the high-risk service ports top-1000 misses', () => {
+  const ports = new Set<number>();
+  for (const part of STANDARD_PORT_SPEC.split(',')) {
+    const [a, b] = part.split('-').map(Number);
+    for (let p = a; p <= (b || a); p++) ports.add(p);
+  }
+  const top = new Set<number>();
+  for (const part of TOP_1000_TCP.split(',')) {
+    const [a, b] = part.split('-').map(Number);
+    for (let p = a; p <= (b || a); p++) top.add(p);
+  }
+  assert.equal(top.size, 1000, 'the embedded top-1000 list is complete');
+  for (const p of [6379, 27017, 11211, 2375, 10250, 2379, 6443, 9092, 5984]) assert.ok(ports.has(p), `${p} must be scanned`);
+  for (const [p] of HIGH_RISK_EXTRA_PORTS) assert.ok(!top.has(p), `${p} is already in top-1000; drop it from the extras`);
+  assert.equal(ports.size, 1000 + HIGH_RISK_EXTRA_PORTS.length);
 });

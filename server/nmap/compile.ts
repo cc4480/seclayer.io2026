@@ -4,7 +4,7 @@
 // persisted ScanEvidence/Finding[].
 import type { NmapParsedResult } from "../nmapTypes.js";
 import type { NmapResult, NmapPort, NmapVulnFinding } from "../../src/types.js";
-import { classifyNmapScriptOutput } from "./classify.js";
+import { classifyNmapScript } from "./classify.js";
 
 export interface CompileNmapResultContext {
   targetHost: string;
@@ -40,11 +40,11 @@ export function compileNmapResult(parsed: NmapParsedResult, ctx: CompileNmapResu
   const vulnFindings: NmapVulnFinding[] = [];
   for (const p of parsed.ports) {
     for (const s of p.scripts) {
-      vulnFindings.push({ port: p.portid, scriptId: s.id, output: s.output, outcome: classifyNmapScriptOutput(s.output) });
+      vulnFindings.push({ port: p.portid, scriptId: s.id, output: s.output, outcome: classifyNmapScript(s.output, { scriptId: s.id, product: p.service?.product }) });
     }
   }
   for (const s of parsed.hostScripts) {
-    vulnFindings.push({ scriptId: s.id, output: s.output, outcome: classifyNmapScriptOutput(s.output) });
+    vulnFindings.push({ scriptId: s.id, output: s.output, outcome: classifyNmapScript(s.output, { scriptId: s.id }) });
   }
 
   return {

@@ -49,7 +49,7 @@ export default function NetworkReconCard({ nm, userId, freeMode, devSkipDomainVe
         <h2 className="text-sm font-bold font-mono text-white">Network Reconnaissance</h2>
       </div>
       <p className="text-[#a1a1aa] text-xs font-mono mb-6">
-        An nmap sweep of a verified target — service &amp; version fingerprints, OS guess, and NSE vulnerability-script hits. Scans the top 1,000 ports by default (fast); tick <em className="text-[#a1a1aa] not-italic">Deep scan</em> for all 65,535. Self-hosted only, and a fully independent scan from the AppSec report above: it never affects your posture score.
+        An nmap sweep of a verified target — service &amp; version fingerprints, OS guess, and NSE vulnerability-script hits. Scans the top 1,000 ports plus high-risk database and infrastructure ports (Redis, MongoDB, Docker, Kubernetes…) by default (fast); tick <em className="text-[#a1a1aa] not-italic">Deep scan</em> for all 65,535. Self-hosted only, and a fully independent scan from the AppSec report above: it never affects your posture score.
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -149,7 +149,7 @@ export default function NetworkReconCard({ nm, userId, freeMode, devSkipDomainVe
               <span>
                 <span className="text-white">Deep scan</span> — all 65,535 ports (slower, minutes)
                 <span className="block text-[#52525b]">
-                  Default scans the top 1,000 ports · {freeMode ? 'Free during beta' : '1 credit'} · service/OS/vuln-script depth
+                  Default scans the top 1,000 ports + high-risk service ports · {freeMode ? 'Free during beta' : '1 credit'} · service/OS/vuln-script depth
                 </span>
               </span>
             </label>

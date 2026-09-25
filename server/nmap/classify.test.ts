@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyNmapScriptOutput } from './classify.js';
+import { classifyNmapScriptOutput, classifyNmapScript } from './classify.js';
 
 test('classifyNmapScriptOutput: a real VULNERABLE hit is a finding', () => {
   assert.equal(
@@ -43,4 +43,27 @@ test('classifyNmapScriptOutput: freeform substantive output with no negative/err
   // says nothing negative and produced real content should still surface,
   // never silently dropped (never under-report a real signal).
   assert.equal(classifyNmapScriptOutput('slowloris-vulnerable: server does not fully close connections after the request timeout'), 'finding');
+});
+
+// Seen live against nginx 1.25.5: nmap's own script reported the Apache
+// byterange DoS as VULNERABLE, and the -sV banner script counted as a hit.
+const APACHE_RANGE_HIT = '\n  VULNERABLE:\n  Apache byterange filter DoS\n    State: VULNERABLE\n    IDs:  CVE:CVE-2011-3192  BID:49303\n';
+
+test('classifyNmapScript: an Apache-only CVE against a different product is inconclusive, not DETECTED', () => {
+  assert.equal(classifyNmapScript(APACHE_RANGE_HIT, { scriptId: 'http-vuln-cve2011-3192', product: 'nginx' }), 'inconclusive');
+});
+
+test('classifyNmapScript: the same hit against Apache (or an unidentified service) stays a finding', () => {
+  assert.equal(classifyNmapScript(APACHE_RANGE_HIT, { scriptId: 'http-vuln-cve2011-3192', product: 'Apache httpd' }), 'finding');
+  assert.equal(classifyNmapScript(APACHE_RANGE_HIT, { scriptId: 'http-vuln-cve2011-3192' }), 'finding');
+});
+
+test('classifyNmapScript: fact-reporting scripts are informational, never a finding', () => {
+  assert.equal(classifyNmapScript('nginx/1.25.5', { scriptId: 'http-server-header', product: 'nginx' }), 'informational');
+  assert.equal(classifyNmapScript('Subject: commonName=weak.test', { scriptId: 'ssl-cert' }), 'informational');
+});
+
+test('classifyNmapScript: generic vuln scripts and negatives are unchanged', () => {
+  assert.equal(classifyNmapScript('VULNERABLE:\n  Diffie-Hellman Key Exchange Insufficient Group Strength\n    State: VULNERABLE', { scriptId: 'ssl-dh-params', product: 'nginx' }), 'finding');
+  assert.equal(classifyNmapScript("Couldn't find any CSRF vulnerabilities.", { scriptId: 'http-csrf', product: 'nginx' }), 'negative');
 });

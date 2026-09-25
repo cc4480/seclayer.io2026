@@ -37,6 +37,7 @@ const OUTCOME_BADGE: Record<NmapScriptOutcome, { label: string; className: strin
   negative: { label: 'Clean', className: 'bg-[#22c55e]/10 text-[#22c55e] border-[#22c55e]/30' },
   error: { label: 'Script Error', className: 'bg-[#52525b]/15 text-[#a1a1aa] border-[#52525b]/40' },
   inconclusive: { label: 'Inconclusive', className: 'bg-[#52525b]/15 text-[#a1a1aa] border-[#52525b]/40' },
+  informational: { label: 'Info', className: 'bg-sky-500/10 text-sky-400 border-sky-500/30' },
 };
 
 function outcomeOf(f: NmapVulnFinding): NmapScriptOutcome {

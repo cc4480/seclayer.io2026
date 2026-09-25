@@ -341,7 +341,10 @@ export interface NmapOsMatch {
 // the script's own output text to tell these apart, so only a genuine signal
 // is ever labeled 'finding' — the others are surfaced too (full transparency
 // on what nmap actually ran), just never mislabeled as a hit.
-export type NmapScriptOutcome = 'finding' | 'negative' | 'error' | 'inconclusive';
+// 'informational': a script that reports a fact (a banner, a certificate) and
+// makes no vulnerability claim at all — -sV runs a few of these alongside the
+// vuln category. Never counted as DETECTED.
+export type NmapScriptOutcome = 'finding' | 'negative' | 'error' | 'inconclusive' | 'informational';
 
 // A single NSE `vuln`-category script result. Deliberately its own shape —
 // never a Finding, never an ExploitEvidence, never touches scoring — so nmap

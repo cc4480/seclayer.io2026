@@ -80,7 +80,7 @@ async function runNmapScanJob(scanId: string): Promise<void> {
       "system",
       scan.deep
         ? `Resolved ${hostname} → ${ip}. Launching deep nmap scan (all 65535 ports, -sV, -O, --script vuln)…`
-        : `Resolved ${hostname} → ${ip}. Launching nmap scan (top 1000 ports, -sV, -O, --script vuln)…`,
+        : `Resolved ${hostname} → ${ip}. Launching nmap scan (top 1000 ports + high-risk service ports, -sV, -O, --script vuln)…`,
     );
 
     const { xml, durationMs, args } = await runNmap(scanId, ip, emit, undefined, scan.deep);
