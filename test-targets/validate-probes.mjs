@@ -45,6 +45,11 @@ const EXPECTED = [
   { probe: 'CORS misconfiguration',                  titleIncludes: 'CORS Misconfiguration' },
   { probe: 'XXE (out-of-band)',                      titleIncludes: 'XML External Entity' },
   { probe: 'NoSQL injection (operator bypass)',      titleIncludes: 'NoSQL Injection' },
+  // Newer probes (00000e5)
+  { probe: 'GraphQL query-cost controls',            titleIncludes: 'GraphQL Query-Cost Controls Missing' },
+  { probe: 'Insecure deserialization (cookie)',      titleIncludes: 'Insecure Deserialization Exposure' },
+  { probe: 'LLM memory poisoning',                   titleIncludes: 'LLM Memory Poisoning' },
+  { probe: 'LLM insecure tool use (OOB)',            titleIncludes: 'LLM Insecure Tool Use' },
 ];
 
 // Discovered-parameter fuzzing checks — only asserted when the target is started
@@ -58,6 +63,8 @@ if (process.env.VULN_EXPOSE_SURFACE === '1') {
     { probe: 'LFI — discovered param',               titleIncludes: 'Local File Inclusion (discovered parameter' },
     { probe: 'Open Redirect — discovered param',     titleIncludes: 'Open Redirect (discovered parameter' },
     { probe: 'CRLF — discovered param',              titleIncludes: 'Header Injection (discovered parameter' },
+    { probe: 'LDAP — discovered param',              titleIncludes: 'LDAP Injection (discovered parameter "dept"' },
+    { probe: 'XPath — discovered param',             titleIncludes: 'XPath Injection (discovered parameter "xp"' },
     // POST-body fuzzing: the crawler discovers a <form method=POST action=/submit-review>
     // and the fuzzer confirms injection in its form FIELDS (not just GET query
     // params). Matched on the form's endpoint path so these are unambiguously the

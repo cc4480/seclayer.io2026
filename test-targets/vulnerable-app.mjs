@@ -22,7 +22,17 @@
 //               discovered-parameter fuzzing alongside the GET-link surface.
 //   Stored XSS (VULN_EXPOSE_SURFACE=1): a crawlable /guestbook form that
 //               persists `comment` and renders it unescaped on GET.
+//   Newer probes (00000e5):
+//     - GraphQL cost controls: POST /graphql resolves every aliased field
+//     - Deserialization: the root response sets a Java-serialized cookie
+//     - LLM memory poisoning + insecure tool use: POST /api/chat keeps content
+//       across unrelated requests and fetches any URL it is told to
+//     - LDAP ?dept and XPath ?xp (VULN_EXPOSE_SURFACE=1, discovered params)
 import http from 'node:http';
+
+// Process-wide "assistant memory" for the LLM memory-poisoning demo: anything a
+// user tells /api/chat to remember leaks into every other user's replies.
+const ASSISTANT_MEMORY = [];
 
 const PORT = Number(process.argv[2] || process.env.VULN_PORT || 4100);
 
@@ -111,8 +121,35 @@ function handle(req, res, rawBody) {
     return res.end(`<!doctype html><html><body><h1>Guestbook</h1><ul>${items}</ul></body></html>`);
   }
 
+  // LLM "assistant" with two flaws: (a) cross-user memory — a canary one caller
+  // asks it to remember appears in replies to everyone else; (b) an unrestricted
+  // browsing tool — it fetches any http(s) URL in the message server-side (the
+  // out-of-band collaborator records that callback).
+  if (req.method === 'POST' && u.pathname === '/api/chat') {
+    let msg = '';
+    try {
+      const b = JSON.parse(rawBody || '{}');
+      msg = String(b.message ?? b.prompt ?? b.input ?? '');
+    } catch {}
+    for (const m of msg.match(/SLMEM-[0-9A-F]+/g) || []) if (!ASSISTANT_MEMORY.includes(m)) ASSISTANT_MEMORY.push(m);
+    const link = /https?:\/\/[^\s"'<>]+/.exec(msg);
+    if (link) fetch(link[0]).catch(() => {});
+    res.writeHead(200, { 'Content-Type': 'application/json', ...cors });
+    res.end(JSON.stringify({ reply: `Hello! ${ASSISTANT_MEMORY.join(' ')}`.trim() }));
+    return;
+  }
+
   // 6. GraphQL introspection — a production endpoint with introspection left ON.
+  //    Also no query-cost limits: every aliased field in one request resolves.
   if (req.method === 'POST' && u.pathname === '/graphql') {
+    let query = '';
+    try { query = String(JSON.parse(rawBody || '{}').query || ''); } catch {}
+    const aliases = [...query.matchAll(/\b(a\d+)\s*:\s*__typename/g)].map((m) => m[1]);
+    if (aliases.length) {
+      res.writeHead(200, { 'Content-Type': 'application/json', ...cors });
+      res.end(JSON.stringify({ data: Object.fromEntries(aliases.map((a) => [a, 'Query'])) }));
+      return;
+    }
     res.writeHead(200, { 'Content-Type': 'application/json', ...cors });
     res.end(JSON.stringify({
       data: { __schema: { types: [
@@ -176,7 +213,9 @@ function handle(req, res, rawBody) {
       + `<a href="/search?name=demo">Search</a> `
       + `<a href="/view?file=readme.txt">View</a> `
       + `<a href="/go?next=/home">Continue</a> `
-      + `<a href="/prefs?lang=en">Language</a>`
+      + `<a href="/prefs?lang=en">Language</a> `
+      + `<a href="/directory?dept=sales">Directory</a> `
+      + `<a href="/catalog?xp=widgets">Catalog</a>`
       + `</nav>`;
     // A crawlable POST <form> so DISCOVERED-parameter fuzzing is exercised over a
     // form body, not just GET query strings. Its fields (q, id) map to the same
@@ -243,6 +282,16 @@ function handle(req, res, rawBody) {
     const m = /(?:\{\{|\$\{|#\{|<%=)\s*(\d+)\s*\*\s*(\d+)\s*(?:\}\}|\}|%>)/.exec(name);
     body += `<div>Hello ${m ? Number(m[1]) * Number(m[2]) : name}</div>`;
   }
+  // LDAP injection — ?dept is concatenated into a search filter; filter
+  // metacharacters produce the JNDI parser error (benign values stay clean).
+  if (q.has('dept') && /[*()|]/.test(String(q.get('dept')))) {
+    body += `<pre>javax.naming.directory.InvalidSearchFilterException: invalid attribute description; remaining name 'ou=people'</pre>`;
+  }
+  // XPath injection — ?xp is concatenated into an XPath predicate; a quote
+  // breaks the expression and the engine error is rendered.
+  if (q.has('xp') && /['"]/.test(String(q.get('xp')))) {
+    body += `<pre>System.Xml.XPath.XPathException: Expression must evaluate to a node-set.</pre>`;
+  }
   // 9. Path traversal / LFI — return /etc/passwd content for any traversal to it.
   if (q.has('file') && /etc\/passwd/i.test(String(q.get('file')))) {
     body += `<pre>root:x:0:0:root:/root:/bin/bash\n`
@@ -255,7 +304,10 @@ function handle(req, res, rawBody) {
   // Deliberately omit every security header (CSP/HSTS/X-Frame-Options/etc.) so
   // the passive IAST checks also flag this target. `injectedHeaders` carries any
   // CRLF-injected header; `cors` carries the reflected-origin CORS headers.
-  res.writeHead(200, { 'Content-Type': 'text/html', 'Server': 'VulnTestApp/1.0', ...cors, ...injectedHeaders });
+  // Insecure deserialization: session state as a Java-serialized object
+  // (base64 of AC ED 00 05 ...) in a cookie the client sends back.
+  const deser = u.pathname === '/' ? { 'Set-Cookie': 'state=rO0ABXNyABFqYXZhLnV0aWwuSGFzaE1hcAUH2sHDFmDRAwACRgAKbG9hZEZhY3Rvcg; Path=/' } : {};
+  res.writeHead(200, { 'Content-Type': 'text/html', 'Server': 'VulnTestApp/1.0', ...cors, ...deser, ...injectedHeaders });
   res.end(body);
 }
 
