@@ -27,6 +27,7 @@ import { registerMcpRoutes } from './server/routes/mcp.js';
 import { registerAutofixRoutes } from './server/routes/autofix.js';
 import { registerWellKnownRoutes } from './server/routes/wellKnown.js';
 import { accessLog } from './server/accessLog.js';
+import { clientIpMiddleware } from './server/clientIp.js';
 import { securityHeaders } from './server/securityHeaders.js';
 import { asyncHandler } from './server/asyncHandler.js';
 import type { RouteContext } from './server/routes/context.js';
@@ -102,6 +103,10 @@ async function startServer() {
   // Cloudflare path and the direct *.up.railway.app domain), so trusting the
   // whole chain yields the real client. Elsewhere keep the single-hop default.
   if (config.isProd) app.set('trust proxy', process.env.RAILWAY_ENVIRONMENT ? true : 1);
+
+  // Swap Cloudflare's edge node for the real visitor (see server/clientIp.ts).
+  // First, so the access log and every per-IP rate limit see the resolved IP.
+  app.use(clientIpMiddleware);
 
   // Per-request access log (skips the health probe so orchestrator polling
   // doesn't flood the log). One structured line per finished response.
