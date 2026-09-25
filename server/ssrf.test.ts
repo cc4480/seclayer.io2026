@@ -85,3 +85,20 @@ test('firstBlockedAddress reports the first internal address in a set', () => {
   assert.equal(firstBlockedAddress('x.test', ['8.8.8.8', '1.1.1.1']), null);
   assert.equal(firstBlockedAddress('x.test', ['::ffff:7f00:1']), '::ffff:7f00:1');
 });
+
+test('isBlockedIp blocks special-purpose IPv6 ranges that tunnel to or never are public hosts', () => {
+  for (const ip of [
+    'ff02::1',                 // multicast
+    'fec0::1',                 // deprecated site-local
+    '2002:a9fe:a9fe::1',       // 6to4 wrapping 169.254.169.254
+    '2002:0808:0808::1',       // 6to4 of a public v4 — still refused
+    '2001:0:4136:e378::1',     // Teredo
+    '2001:db8::1',             // documentation
+    '100::1',                  // discard
+    '64:ff9b:1::a00:1',        // local-use NAT64
+  ]) assert.equal(isBlockedIp(ip), true, `${ip} must be blocked`);
+  // Real public v6 hosts stay scannable.
+  for (const ip of ['2001:4860:4860::8888', '2606:4700::6810:84e5', '2a00:1450:4001::200e']) {
+    assert.equal(isBlockedIp(ip), false, `${ip} must stay allowed`);
+  }
+});

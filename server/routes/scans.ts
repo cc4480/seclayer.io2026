@@ -99,6 +99,10 @@ export function registerScanRoutes(app: express.Express, ctx: RouteContext) {
       });
     }
 
+    if ((await db.countInFlightScans(userId)) >= config.maxInFlightScansPerUser) {
+      return res.status(429).json({ status: "error", message: `You already have ${config.maxInFlightScansPerUser} scans queued or running. Wait for one to finish before starting another.` });
+    }
+
     // Reject SSRF / malformed targets before spending a credit.
     try {
       await assertScanTargetSafe(url);

@@ -386,3 +386,17 @@ test('dev, test and unset environments still use SQLite freely', () => {
     assert.doesNotThrow(() => assertNotSilentlyFallingBack(env as string | undefined), `env=${env}`);
   }
 });
+
+test('countInFlightScans counts only queued/scanning/analyzing scans for that user', async () => {
+  const u = (await db.getOrCreateUser('inflight-count@test.io'));
+  const other = (await db.getOrCreateUser('inflight-other@test.io'));
+  const a = (await db.createScan(u.id, 'https://a.test'));
+  const b = (await db.createScan(u.id, 'https://b.test'));
+  const c = (await db.createScan(u.id, 'https://c.test'));
+  (await db.createScan(other.id, 'https://o.test'));
+  (await db.updateScan(b.id, { status: 'analyzing' }));
+  (await db.updateScan(c.id, { status: 'complete', score: 90, severity: 'low', findings: [] }));
+  assert.equal((await db.countInFlightScans(u.id)), 2);
+  (await db.cancelScan(u.id, a.id));
+  assert.equal((await db.countInFlightScans(u.id)), 1);
+});

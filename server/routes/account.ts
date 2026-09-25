@@ -168,6 +168,9 @@ export function registerAccountRoutes(app: express.Express, ctx: RouteContext) {
     if (!config.freeMode && user.credits < 1) {
       return res.status(402).json({ error: "No credits remaining. Please purchase scan credits to run a scan." });
     }
+    if ((await db.countInFlightScans(userId)) >= config.maxInFlightScansPerUser) {
+      return res.status(429).json({ error: `You already have ${config.maxInFlightScansPerUser} scans queued or running. Wait for one to finish before starting another.` });
+    }
 
     try {
       await assertScanTargetSafe(target.url);

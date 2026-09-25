@@ -746,6 +746,12 @@ class SqliteDb {
   // Resource-ceiling guard, not an authorization restriction: at most one
   // in-flight nmap scan per user at a time, since a full 65535-port +
   // vuln-script sweep is heavy. The launch route 409s a second attempt.
+  async countInFlightScans(userId: string): Promise<number> {
+    const row = this.db.prepare(
+      "SELECT COUNT(*) AS n FROM scans WHERE userId = ? AND status IN ('queued', 'scanning', 'analyzing')"
+    ).get(userId) as { n: number };
+    return Number(row?.n ?? 0);
+  }
   async hasInFlightNmapScan(userId: string): Promise<boolean> {
     return !!this.db.prepare(
       "SELECT 1 FROM nmap_scans WHERE userId = ? AND status IN ('queued', 'scanning') LIMIT 1"

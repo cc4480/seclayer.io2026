@@ -95,6 +95,12 @@ export const config = {
   // natural per-worker concurrency cap once scans move to a worker fleet.
   // MAX_CONCURRENT_SCANS overrides; default 4.
   maxConcurrentScans: Math.max(1, Number(process.env.MAX_CONCURRENT_SCANS) || 4),
+  // Most scans ONE user may have queued or running at once. The per-minute
+  // limiter alone let a user stack an unbounded backlog (10 a minute, forever)
+  // that starves every other user's queue position. Soft cap: checked before
+  // the insert, so a burst can overshoot by a few — the per-minute limiter
+  // bounds that. MAX_INFLIGHT_SCANS_PER_USER overrides; default 5.
+  maxInFlightScansPerUser: Math.max(1, Number(process.env.MAX_INFLIGHT_SCANS_PER_USER) || 5),
   // PUBLIC. This string is served by the unauthenticated /api/system/health
   // probe AND rendered to every visitor in the navbar's engine tooltip
   // (src/components/Navbar.tsx) — it is product surface, not operator surface.

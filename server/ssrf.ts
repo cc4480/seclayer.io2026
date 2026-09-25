@@ -103,6 +103,17 @@ export function isBlockedIp(ip: string): boolean {
     const embedded = embeddedIpv4(lower);
     if (embedded) return isBlockedIp(embedded);
 
+    // Special-purpose ranges that are never a legitimate public scan target.
+    const g = expandIpv6(lower);
+    if (!g) return true; // passed net.isIPv6 but will not expand: refuse
+    if ((g[0] & 0xff00) === 0xff00) return true; // ff00::/8 multicast
+    if ((g[0] & 0xffc0) === 0xfec0) return true; // fec0::/10 deprecated site-local
+    if (g[0] === 0x2002) return true; // 6to4 — tunnels to an embedded IPv4, including internal ones
+    if (g[0] === 0x2001 && g[1] === 0x0000) return true; // 2001::/32 Teredo (embeds an IPv4)
+    if (g[0] === 0x2001 && g[1] === 0x0db8) return true; // 2001:db8::/32 documentation
+    if (g[0] === 0x0100 && g[1] === 0 && g[2] === 0 && g[3] === 0) return true; // 100::/64 discard
+    if (g[0] === 0x0064 && g[1] === 0xff9b && g[2] === 0x0001) return true; // 64:ff9b:1::/48 local-use NAT64
+
     return false;
   }
   return true; // unrecognized format -> block

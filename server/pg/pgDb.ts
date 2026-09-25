@@ -553,6 +553,10 @@ export class PostgresDb implements Db {
     });
     return recovered;
   }
+  async countInFlightScans(userId: string): Promise<number> {
+    const row = await this.get("SELECT COUNT(*) AS n FROM scans WHERE userId = ? AND status IN ('queued', 'scanning', 'analyzing')", [userId]);
+    return Number(row?.n ?? 0);
+  }
   async hasInFlightNmapScan(userId: string): Promise<boolean> {
     return !!(await this.get("SELECT 1 FROM nmap_scans WHERE userId = ? AND status IN ('queued', 'scanning') LIMIT 1", [userId]));
   }
