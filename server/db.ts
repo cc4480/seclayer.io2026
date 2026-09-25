@@ -520,7 +520,15 @@ class SqliteDb {
 
   // refund=false in free mode, where launching a scan charged nothing — a
   // refund there would mint credits out of thin air (see routes' freeMode gate).
-  async recoverStuckScans(refund = true): Promise<number> {
+  //
+  // inFlightOnly: the periodic sweep (startStuckScanSweeper) leaves 'queued'
+  // rows alone — an unclaimed queued scan legitimately has no lease, and a
+  // claimed one whose worker died is simply re-claimed by the queue.
+  async recoverStuckScans(refund = true, inFlightOnly = false): Promise<number> {
+    const statuses = inFlightOnly ? "('scanning', 'analyzing')" : "('queued', 'scanning', 'analyzing')";
+    // The periodic sweep only acts on a lease that actually lapsed. A NULL
+    // heartbeat (a scan from a pre-lease build) is left to the boot sweep.
+    const lapsed = inFlightOnly ? "heartbeatAt < ?" : "(heartbeatAt IS NULL OR heartbeatAt < ?)";
     // Only scans NOBODY is still working on. The owning process refreshes
     // heartbeatAt while it holds the scan (see touchScan), so a lease older than
     // STALE_LEASE_MS means that process is gone.
@@ -534,7 +542,7 @@ class SqliteDb {
     // any left by an older build, are still recovered.
     const cutoff = new Date(Date.now() - STALE_LEASE_MS).toISOString();
     const stuck = this.db.prepare(
-      "SELECT id, userId FROM scans WHERE status IN ('queued', 'scanning', 'analyzing') AND (heartbeatAt IS NULL OR heartbeatAt < ?)"
+      `SELECT id, userId FROM scans WHERE status IN ${statuses} AND ${lapsed}`
     ).all(cutoff) as Array<{ id: string; userId: string }>;
     if (stuck.length === 0) return 0;
     const now = new Date().toISOString();
@@ -545,7 +553,7 @@ class SqliteDb {
         // prevents). Single-process SQLite cannot hit that race, but keeping the
         // two implementations identical means the refund rule has one meaning.
         const claimed = this.db.prepare(
-          "UPDATE scans SET status = 'failed', error = ?, completedAt = ? WHERE id = ? AND status IN ('queued', 'scanning', 'analyzing')"
+          `UPDATE scans SET status = 'failed', error = ?, completedAt = ? WHERE id = ? AND status IN ${statuses}`
         ).run(
           interruptedMessage(refund),
           now,

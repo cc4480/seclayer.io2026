@@ -7,7 +7,7 @@ import { db } from "../db.js";
 import { config } from "../config.js";
 import { rateLimit } from "../rateLimit.js";
 import { runDiagnostics, compileStaticFindings, compileScanEvidence, assertScanTargetSafe } from "../scanner.js";
-import { scanSlots } from "../scanWorker.js";
+import { scanSlots, withScanLease } from "../scanWorker.js";
 import { generateAiReport } from "../deepseek.js";
 import { activeProbesUnlocked } from "../activeProbeGate.js";
 import { asyncHandler } from "../asyncHandler.js";
@@ -56,6 +56,9 @@ export function registerMcpRoutes(app: express.Express, ctx: RouteContext) {
     // pipeline throws, rather than the credit silently vanishing with no
     // record of what happened to it.
     const scan = (await db.createScan(user.id, url, authHeader));
+    // Lease BEFORE going in-flight, so the stuck-scan sweeper never sees this
+    // scan 'scanning' without a heartbeat (withScanLease keeps it fresh below).
+    (await db.touchScan(scan.id));
     (await db.updateScan(scan.id, { status: "scanning" }));
 
     try {
@@ -81,11 +84,12 @@ export function registerMcpRoutes(app: express.Express, ctx: RouteContext) {
       // Under load the request now WAITS for a slot rather than piling on. That
       // is the intended trade: a slower response beats an exhausted instance,
       // and the client still gets its report.
-      const diagnostics = await scanSlots.run(() =>
-        runDiagnostics(url, authHeader, { allowActiveProbes, allowAggressiveProbes, oob: ctx.oobCollaborator, scanId: scan.id }));
+      const diagnostics = await withScanLease(scan.id, () => scanSlots.run(() =>
+        runDiagnostics(url, authHeader, { allowActiveProbes, allowAggressiveProbes, oob: ctx.oobCollaborator, scanId: scan.id })));
       const staticCompiled = compileStaticFindings(diagnostics);
       // Use the key owner's personal DeepSeek key (BYOK) when set.
-      const aiReport = await generateAiReport(url, diagnostics, staticCompiled, (await db.getUserDeepseekKey(user.id)));
+      const aiReport = await withScanLease(scan.id, async () =>
+        generateAiReport(url, diagnostics, staticCompiled, (await db.getUserDeepseekKey(user.id))));
 
       const evidence = compileScanEvidence(diagnostics);
       (await db.updateScan(scan.id, {

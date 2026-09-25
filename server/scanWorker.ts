@@ -258,17 +258,44 @@ export function makeProcessScanJob(oobCollaborator?: OobCollaborator) {
     //
     // Recovery treats a lease older than STALE_LEASE_MS as abandoned, so the
     // refresh interval has to be comfortably shorter than that.
-    void db.touchScan(scanId).catch(() => {});
-    const lease = setInterval(() => {
-      // Best effort: a missed refresh is harmless, and a database blip must not
-      // take down a scan that is otherwise progressing.
-      void db.touchScan(scanId).catch(() => {});
-    }, LEASE_REFRESH_MS);
-    lease.unref?.();
-    return scanSlots
-      .run(() => runScanJob(scanId, allowActiveProbes, bolaIdentities, allowAggressiveProbes, loginCredentials))
-      .finally(() => clearInterval(lease));
+    return withScanLease(scanId, () =>
+      scanSlots.run(() => runScanJob(scanId, allowActiveProbes, bolaIdentities, allowAggressiveProbes, loginCredentials)));
   };
+}
+
+// Holds scanId's liveness lease while fn runs. Every path that owns a running
+// scan must use this (the queue worker above, and the synchronous MCP scan):
+// the stuck-scan sweeper fails any in-flight scan whose lease has lapsed.
+export async function withScanLease<T>(scanId: string, fn: () => Promise<T>): Promise<T> {
+  void db.touchScan(scanId).catch(() => {});
+  const lease = setInterval(() => {
+    // Best effort: a missed refresh is harmless, and a database blip must not
+    // take down a scan that is otherwise progressing.
+    void db.touchScan(scanId).catch(() => {});
+  }, LEASE_REFRESH_MS);
+  lease.unref?.();
+  try {
+    return await fn();
+  } finally {
+    clearInterval(lease);
+  }
+}
+
+// Recovery used to run only at boot, and only for leases older than
+// STALE_LEASE_MS. A redeploy boots the new process seconds after the old one
+// dies — long before those leases go stale — so scans the old process was
+// running stayed 'scanning' forever and were never refunded. Sweeping
+// periodically catches them once their lease lapses. Lease-guarded and
+// status-guarded, so any number of replicas can run it concurrently.
+const STUCK_SWEEP_MS = 60 * 1000;
+export function startStuckScanSweeper(refund: boolean): NodeJS.Timeout {
+  const timer = setInterval(() => {
+    db.recoverStuckScans(refund, true)
+      .then((n) => { if (n > 0) console.log(`[scan sweeper] [${INSTANCE_ID}] Failed ${n} scan(s) whose worker stopped heartbeating.`); })
+      .catch((err) => console.warn('[scan sweeper] sweep failed:', err?.message || err));
+  }, STUCK_SWEEP_MS);
+  timer.unref?.();
+  return timer;
 }
 
 // Pull-based scan execution.

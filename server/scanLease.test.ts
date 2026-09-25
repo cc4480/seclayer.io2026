@@ -59,3 +59,34 @@ test('a scan with no lease at all is still recovered', async () => {
   assert.ok(recovered >= 1);
   assert.equal((await db.getScan(legacy))!.status, 'failed');
 });
+
+// The periodic sweep exists because a redeploy boots the new process long
+// before the dead process's leases go stale, so the boot sweep never saw them.
+test('the periodic sweep fails a running scan whose lease lapsed, and refunds it', async () => {
+  const id = await queuedScan();
+  const scan = (await db.getScan(id))!;
+  await db.updateScan(id, { status: 'scanning' });
+  expireLease(id);
+  const before = (await db.getUser(scan.userId))!.credits;
+
+  assert.equal(await db.recoverStuckScans(true, true), 1);
+  assert.equal((await db.getScan(id))!.status, 'failed');
+  assert.equal((await db.getUser(scan.userId))!.credits, before + 1);
+});
+
+test('the periodic sweep leaves queued scans, live leases and lease-less scans alone', async () => {
+  const queuedStale = await queuedScan();
+  expireLease(queuedStale); // the queue re-claims these; the sweep must not fail them
+
+  const live = await queuedScan();
+  await db.updateScan(live, { status: 'analyzing' });
+  await db.touchScan(live);
+
+  const noLease = await queuedScan(); // e.g. an MCP scan before its first heartbeat
+  await db.updateScan(noLease, { status: 'scanning' });
+
+  await db.recoverStuckScans(true, true);
+  assert.equal((await db.getScan(queuedStale))!.status, 'queued');
+  assert.equal((await db.getScan(live))!.status, 'analyzing');
+  assert.equal((await db.getScan(noLease))!.status, 'scanning');
+});

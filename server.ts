@@ -10,7 +10,7 @@ import { verifySvixSignature } from './server/svixSignature.js';
 import { suppressionForEvent } from './server/emailSuppression.js';
 import { parseWebhookEvent } from './server/stripe.js';
 import { createOobCollaborator } from './server/oob.js';
-import { makeProcessScanJob, startScanQueueWorker } from './server/scanWorker.js';
+import { makeProcessScanJob, startScanQueueWorker, startStuckScanSweeper } from './server/scanWorker.js';
 import { processNmapScanJob } from './server/nmapWorker.js';
 import { detectNmap } from './server/nmap/detect.js';
 import { startMonitorWorker } from './server/monitorWorker.js';
@@ -294,6 +294,7 @@ async function startServer() {
     // Pull queued scans. Every worker instance runs this; the claim is atomic,
     // so they share one queue rather than duplicating work.
     startScanQueueWorker(processScanJob);
+    startStuckScanSweeper(!config.freeMode);
     startMonitorWorker(processScanJob);
     startDigestWorker();
     startBackupWorker();

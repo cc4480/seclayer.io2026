@@ -417,14 +417,18 @@ export class PostgresDb implements Db {
     await this.pool.query('ALTER TABLE monitored_targets ADD COLUMN IF NOT EXISTS claimedAt text');
   }
 
-  async recoverStuckScans(refund = true): Promise<number> {
+  async recoverStuckScans(refund = true, inFlightOnly = false): Promise<number> {
+    const statuses = inFlightOnly ? "('scanning', 'analyzing')" : "('queued', 'scanning', 'analyzing')";
+    // The periodic sweep only acts on a lease that actually lapsed. A NULL
+    // heartbeat (a scan from a pre-lease build) is left to the boot sweep.
+    const lapsed = inFlightOnly ? "heartbeatAt < ?" : "(heartbeatAt IS NULL OR heartbeatAt < ?)";
     // Only scans NOBODY still owns — see SqliteDb.recoverStuckScans for why.
     // Taking every in-flight scan unconditionally is correct on one instance and
     // destructive on several: any replica booting would fail and refund the
     // scans every OTHER replica was actively running.
     const cutoff = new Date(Date.now() - STALE_LEASE_MS).toISOString();
     const stuck = await this.all(
-      "SELECT id, userId FROM scans WHERE status IN ('queued', 'scanning', 'analyzing') AND (heartbeatAt IS NULL OR heartbeatAt < ?)",
+      `SELECT id, userId FROM scans WHERE status IN ${statuses} AND ${lapsed}`,
       [cutoff]);
     if (stuck.length === 0) return 0;
     const now = new Date().toISOString();
@@ -441,7 +445,7 @@ export class PostgresDb implements Db {
         // The guard makes the sweep idempotent — only the replica whose UPDATE
         // actually transitions the row out of an in-flight status refunds it.
         const claimed = await this.run(
-          "UPDATE scans SET status = 'failed', error = ?, completedAt = ? WHERE id = ? AND status IN ('queued', 'scanning', 'analyzing')",
+          `UPDATE scans SET status = 'failed', error = ?, completedAt = ? WHERE id = ? AND status IN ${statuses}`,
           [interruptedMessage(refund), now, s.id], q);
         if (claimed === 0) continue; // another replica already recovered it
         if (refund) await this._addCreditsWithin(q, s.userId, 1, "purchase");
