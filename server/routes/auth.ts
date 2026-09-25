@@ -44,6 +44,12 @@ export function registerAuthRoutes(app: express.Express, ctx: RouteContext) {
     });
   }));
 
+  // Public, unauthenticated: the landing page needs to know whether scans are
+  // free BEFORE anyone signs in, or it shows buy buttons that can only fail.
+  app.get("/api/system/public-config", (_req, res) => {
+    res.json({ freeMode: config.freeMode });
+  });
+
   // --- Out-of-band collaborator listener ---
   // Public and unauthenticated by necessity: the SCANNED TARGET (not the user)
   // calls this back when a blind-SSRF/RCE payload we injected fires. Any HTTP

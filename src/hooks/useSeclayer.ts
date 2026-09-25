@@ -70,6 +70,12 @@ export function useSeclayer() {
   // session cookie, so no userId is ever passed from the client.
   useEffect(() => {
     loadUserContext();
+    // Signed-out visitors never reach /api/auth/me, but the landing pricing
+    // still has to know whether scans are free right now.
+    fetch('/api/system/public-config')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d) setFreeMode(!!d.freeMode); })
+      .catch(() => {});
   }, []);
 
   const loadUserContext = () => runAction('Error loading user dashboard metrics:', async () => {

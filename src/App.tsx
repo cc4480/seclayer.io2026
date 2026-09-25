@@ -89,6 +89,7 @@ function AuthedApp() {
           <Landing
             onStartTrial={handleStartTrial}
             onNavigate={handleNavigate}
+            freeMode={freeMode}
             onSelectPack={(pack) => {
               if (!user) {
                 setShowLogin(true);

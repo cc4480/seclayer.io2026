@@ -8,13 +8,14 @@ interface LandingProps {
   onStartTrial: (initialUrl: string) => void;
   onNavigate: (view: string, arg?: string) => void;
   onSelectPack: (packName: 'single' | 'pack5' | 'pack20') => void;
+  freeMode: boolean;
 }
 
-export default function Landing({ onStartTrial, onNavigate, onSelectPack }: LandingProps) {
+export default function Landing({ onStartTrial, onNavigate, onSelectPack, freeMode }: LandingProps) {
   return (
     <div className="min-h-screen bg-[#09090b] text-[#a1a1aa] selection:bg-[#22c55e]/30 selection:text-[#22c55e]">
       <HeroSection onStartTrial={onStartTrial} />
-      <PricingSection onSelectPack={onSelectPack} />
+      <PricingSection onSelectPack={onSelectPack} freeMode={freeMode} />
       <McpSection onNavigate={onNavigate} />
       <SampleReportSection />
       <FaqSection />

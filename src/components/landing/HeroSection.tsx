@@ -81,7 +81,7 @@ export default function HeroSection({ onStartTrial }: { onStartTrial: (initialUr
 
         {/* Quick Stats Banner */}
         <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 font-mono text-[10px] uppercase text-[#52525b] tracking-widest bg-[#0c0c0e] py-1.5 px-4 rounded border border-[#27272a] mb-8">
-          <span>[+] Over 12,480 security audits executed</span>
+          <span>[+] Active probes only on domains you verify</span>
           <span className="text-[#27272a]">|</span>
           <span>[+] API Endpoint coverage up to TLS 1.3</span>
         </div>
