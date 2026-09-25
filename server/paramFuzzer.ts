@@ -130,6 +130,27 @@ interface FormSession {
   tokenValue?: string;
 }
 
+// Merge two "name=value; …" Cookie header strings, one cookie name at a time:
+// `override` (the form's own freshly-established session, from its Set-Cookie)
+// wins on any name both define, while a name only `base` has (e.g. the crawl's
+// session cookie, or the caller's own auth Cookie for an authenticated scan) is
+// kept rather than dropped. A plain replace here silently threw away the base
+// session on every form whose own page set even one unrelated cookie (a CSRF
+// cookie, an A/B-test id) that didn't happen to repeat the auth cookie's name.
+function mergeCookieHeaders(base: string | undefined, override: string | undefined): string | undefined {
+  if (!override) return base;
+  if (!base) return override;
+  const jar = new Map<string, string>();
+  for (const src of [base, override]) {
+    for (const part of src.split(";")) {
+      const eq = part.indexOf("=");
+      if (eq <= 0) continue;
+      jar.set(part.slice(0, eq).trim(), part.slice(eq + 1).trim());
+    }
+  }
+  return [...jar.entries()].map(([k, v]) => `${k}=${v}`).join("; ");
+}
+
 export async function fuzzDiscoveredTargets(
   targets: InjectableTarget[],
   fuzzHeaders: Record<string, string>,
@@ -247,10 +268,15 @@ export async function fuzzDiscoveredTargets(
     for (const p of names) obj[p] = fieldValue(p, injectParam, value);
     return JSON.stringify(obj);
   };
-  // Request headers for the target being fuzzed, adding the carried session
-  // Cookie when there is one. renderRawRequest redacts Cookie in receipts.
-  const sessionHeaders = (): Record<string, string> =>
-    activeSession.cookie ? { ...fuzzHeaders, Cookie: activeSession.cookie } : fuzzHeaders;
+  // Request headers for the target being fuzzed: the form's own session cookie
+  // (if prepFormSession found one) MERGED into whatever Cookie this fuzz pass
+  // started with — the crawl's established session, or the caller's own auth
+  // Cookie for an authenticated scan — never replacing it outright. See
+  // mergeCookieHeaders. renderRawRequest redacts Cookie in receipts.
+  const sessionHeaders = (): Record<string, string> => {
+    const merged = mergeCookieHeaders(fuzzHeaders["Cookie"] || fuzzHeaders["cookie"], activeSession.cookie);
+    return merged ? { ...fuzzHeaders, Cookie: merged } : fuzzHeaders;
+  };
   const postContentType = (t: InjectableTarget): string =>
     t.contentType === "json" ? "application/json" : "application/x-www-form-urlencoded";
   const postBody = (t: InjectableTarget, param: string, value: string): string =>

@@ -271,6 +271,24 @@ export async function runDiagnostics(
         ...result.probedPaths.map((p) => p.body).filter((b): b is string => !!b),
       ];
 
+      // Header set for every probe below this point: the crawl's own
+      // established session (see CookieJar in server/crawler.ts) merged in
+      // behind whatever Cookie the caller already supplied. A probe that
+      // re-requests a page can then reach content that only renders once that
+      // GET-only session is present — the crawl already proved it reads, so
+      // reusing it here costs no extra request. Never overrides a real
+      // user-supplied auth Cookie: appended after it when both exist, used
+      // alone only when the caller supplied none.
+      const existingCookie = headers["Cookie"] || headers["cookie"];
+      const mergedCookie = crawl.sessionCookie
+        ? existingCookie
+          ? `${existingCookie}; ${crawl.sessionCookie}`
+          : crawl.sessionCookie
+        : existingCookie;
+      const postCrawlHeaders: Record<string, string> = mergedCookie
+        ? { ...headers, Cookie: mergedCookie }
+        : headers;
+
       // Exposed JavaScript source maps (passive, same-origin): a shipped .js.map
       // reconstructs the original un-minified source. Runs unconditionally like
       // the sensitive-path probing above — it only GETs the target's OWN .map
@@ -278,7 +296,7 @@ export async function runDiagnostics(
       // Reported LOW via the probedPaths `meta` mechanism.
       try {
         const smCaptures = [{ url, text: rootHtml }, ...crawl.captures.map((c) => ({ url: c.url, text: c.text }))];
-        const exposedMaps = await probeExposedSourceMaps(smCaptures, url, headers);
+        const exposedMaps = await probeExposedSourceMaps(smCaptures, url, postCrawlHeaders);
         if (exposedMaps.length) result.probedPaths.push(...exposedMaps);
       } catch (e) {
         console.warn("Source-map exposure probe encountered an error", e);
@@ -313,6 +331,11 @@ export async function runDiagnostics(
         const fbDbUrls = [...new Set(allScannedText.flatMap((t) => extractFirebaseDbUrls(t)))];
         if (fbDbUrls.length) {
           try {
+            // Deliberately plain `headers`, NOT postCrawlHeaders: this is a
+            // cross-origin request to firebaseio.com, a different origin from
+            // the scanned app. probeFirebaseOpenDb only reads User-Agent out of
+            // this, but the crawl's session Cookie must never even be offered
+            // to a third-party origin.
             const fbFinding = await probeFirebaseOpenDb(fbDbUrls, headers);
             if (fbFinding) result.apiSecFindings = [...(result.apiSecFindings || []), fbFinding];
           } catch (e) {
@@ -330,6 +353,10 @@ export async function runDiagnostics(
         const bucketRefs = extractBucketUrls(allScannedText.join("\n"));
         if (bucketRefs.length) {
           try {
+            // Deliberately plain `headers`, NOT postCrawlHeaders: this hits a
+            // third-party bucket origin (S3/GCS/Azure), not the scanned app.
+            // Same reasoning as the Firebase probe above — never offer the
+            // crawl's session Cookie to a different origin.
             const bucketFinding = await probeOpenBuckets(bucketRefs, headers);
             if (bucketFinding) result.apiSecFindings = [...(result.apiSecFindings || []), bucketFinding];
           } catch (e) {
@@ -364,7 +391,7 @@ export async function runDiagnostics(
       // the JWT probe; the function origin is one the app named, not a guess.
       if (allowActiveProbes) {
         try {
-          const edgeFinding = await probeEdgeFunctionAuth(allScannedText, headers);
+          const edgeFinding = await probeEdgeFunctionAuth(allScannedText, postCrawlHeaders);
           if (edgeFinding) result.redTeamFindings = [...(result.redTeamFindings || []), edgeFinding];
         } catch (e) {
           console.warn("Edge Function auth probe encountered an error", e);
@@ -383,7 +410,7 @@ export async function runDiagnostics(
         try {
           const jwtFinding = await probeJwtAuth(
             url,
-            headers,
+            postCrawlHeaders,
             secretCandidates,
             crawl.captures.map((c) => c.url),
           );
@@ -405,7 +432,7 @@ export async function runDiagnostics(
           const i18nFinding = await probeI18nAuthBypass(
             url,
             crawl.captures.map((c) => c.url),
-            { ...headers, "Cache-Control": "no-cache" },
+            { ...postCrawlHeaders, "Cache-Control": "no-cache" },
           );
           if (i18nFinding) result.redTeamFindings = [...(result.redTeamFindings || []), i18nFinding];
         } catch (e) {
@@ -424,7 +451,7 @@ export async function runDiagnostics(
           ...new Set(crawl.targets.filter((t) => t.method === "POST").map((t) => t.url)),
         ];
         try {
-          const ppFinding = await probePrototypePollution(url, postUrls, { ...headers, "Cache-Control": "no-cache" });
+          const ppFinding = await probePrototypePollution(url, postUrls, { ...postCrawlHeaders, "Cache-Control": "no-cache" });
           if (ppFinding) result.redTeamFindings = [...(result.redTeamFindings || []), ppFinding];
         } catch (e) {
           console.warn("prototype-pollution probe encountered an error", e);
@@ -435,7 +462,7 @@ export async function runDiagnostics(
         // elicit at most a quote/total, never a real charge. Same aggressive+owned
         // gate + discovered-POST-target set as the prototype-pollution probe.
         try {
-          const priceFinding = await probePriceManipulation(url, postUrls, { ...headers, "Cache-Control": "no-cache" });
+          const priceFinding = await probePriceManipulation(url, postUrls, { ...postCrawlHeaders, "Cache-Control": "no-cache" });
           if (priceFinding) result.redTeamFindings = [...(result.redTeamFindings || []), priceFinding];
         } catch (e) {
           console.warn("price-manipulation probe encountered an error", e);
@@ -446,7 +473,7 @@ export async function runDiagnostics(
         // of value — proving the (conditional) signature skip without a real
         // payment side effect. Same aggressive+owned gate + discovered-POST set.
         try {
-          const webhookFinding = await probeWebhookSignatureBypass(url, postUrls, { ...headers, "Cache-Control": "no-cache" });
+          const webhookFinding = await probeWebhookSignatureBypass(url, postUrls, { ...postCrawlHeaders, "Cache-Control": "no-cache" });
           if (webhookFinding) result.redTeamFindings = [...(result.redTeamFindings || []), webhookFinding];
         } catch (e) {
           console.warn("webhook-signature probe encountered an error", e);
@@ -456,7 +483,7 @@ export async function runDiagnostics(
         // control) → reported at MEDIUM confidence, never PROVEN. A small bounded
         // burst of wrong codes; bails the instant any throttle signal appears.
         try {
-          const rlFinding = await probeAuthRateLimit(url, postUrls, { ...headers, "Cache-Control": "no-cache" });
+          const rlFinding = await probeAuthRateLimit(url, postUrls, { ...postCrawlHeaders, "Cache-Control": "no-cache" });
           if (rlFinding) result.redTeamFindings = [...(result.redTeamFindings || []), rlFinding];
         } catch (e) {
           console.warn("auth-rate-limit probe encountered an error", e);
@@ -467,7 +494,11 @@ export async function runDiagnostics(
       // endpoints the static crawl cannot see (no-op unless explicitly enabled).
       let allTargets = crawl.targets;
       if (isRenderingEnabled()) {
-        const rendered = await renderPage(url, { "User-Agent": headers["User-Agent"], ...authHeaders });
+        const rendered = await renderPage(url, {
+          "User-Agent": headers["User-Agent"],
+          ...authHeaders,
+          ...(mergedCookie ? { Cookie: mergedCookie } : {}),
+        });
         if (rendered) {
           const renderedTargets = [
             ...targetsFromHtml(rendered.html, url),
@@ -493,7 +524,7 @@ export async function runDiagnostics(
         if (loginTarget) {
           emit?.("system", `Testing session token strength via ${loginTarget.url}…`);
           try {
-            const weakToken = await probeWeakSessionToken(loginTarget, opts.loginCredentials, { ...headers, "Cache-Control": "no-cache" });
+            const weakToken = await probeWeakSessionToken(loginTarget, opts.loginCredentials, { ...postCrawlHeaders, "Cache-Control": "no-cache" });
             if (weakToken) result.redTeamFindings = [...(result.redTeamFindings || []), weakToken];
           } catch (e) {
             console.warn("Weak session-token probe encountered an error", e);
@@ -522,7 +553,7 @@ export async function runDiagnostics(
         const paramPaths = new Set(discovered.map((t) => pathOf(t.url)));
         const mineBases = [url, ...crawl.pages].filter((p) => !paramPaths.has(pathOf(p)));
         emit?.("system", "Parameter mining: guessing common injectable parameter names on paths that linked none…");
-        const guessed = await buildGuessedTargets(mineBases, { ...headers, "Cache-Control": "no-cache" });
+        const guessed = await buildGuessedTargets(mineBases, { ...postCrawlHeaders, "Cache-Control": "no-cache" });
         if (guessed.length) {
           const total = guessed.reduce((n, g) => n + g.params.length, 0);
           emit?.("recon", `Parameter mining: ${guessed.length} path(s), ${total} candidate parameter(s) to fuzz.`);
@@ -561,7 +592,7 @@ export async function runDiagnostics(
         fuzzTargets = [...fuzzTargets, ...jsonTwins];
 
         if (fuzzTargets.length) emit?.("system", `Fuzzing ${fuzzTargets.length} parameterized endpoint(s) (discovered + mined) with injection payloads…`);
-        fuzz = await fuzzDiscoveredTargets(fuzzTargets, { ...headers, "Cache-Control": "no-cache" }, { aggressive: allowAggressiveProbes, emit });
+        fuzz = await fuzzDiscoveredTargets(fuzzTargets, { ...postCrawlHeaders, "Cache-Control": "no-cache" }, { aggressive: allowAggressiveProbes, emit });
         result.redTeamFindings = [...(result.redTeamFindings || []), ...fuzz.findings];
 
         // Fuzzing is the only pass that ever POSTs to these endpoints, so it's
@@ -584,7 +615,7 @@ export async function runDiagnostics(
       // POST the marker, then see it on a separate GET.
       if (allowAggressiveProbes) {
         const formTargets = allTargets.filter((t) => t.method === "POST" && t.params.length > 0);
-        const stored = await probeStoredXss(formTargets, { ...headers, "Cache-Control": "no-cache" });
+        const stored = await probeStoredXss(formTargets, { ...postCrawlHeaders, "Cache-Control": "no-cache" });
         result.redTeamFindings = [...(result.redTeamFindings || []), ...stored];
       }
 
@@ -597,7 +628,7 @@ export async function runDiagnostics(
       if (allowAggressiveProbes) {
         try {
           const llmTargets = allTargets.map((t) => ({ url: t.url, method: t.method, params: t.params }));
-          const llmHeaders = { ...headers, "Cache-Control": "no-cache" };
+          const llmHeaders = { ...postCrawlHeaders, "Cache-Control": "no-cache" };
           const llmFinding = await probeLlmPromptInjection(llmTargets, host, llmHeaders);
           if (llmFinding) result.redTeamFindings = [...(result.redTeamFindings || []), llmFinding];
 

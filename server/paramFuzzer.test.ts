@@ -498,3 +498,50 @@ test('XPath probe does NOT false-positive when the expression error is inherent 
     assert.ok(!findings.some((f) => /XPath Injection/i.test(f.testName)), 'inherent XPath error text must not be reported as injection');
   });
 });
+
+test('fuzzer MERGES a form-established cookie with the base session Cookie, never replacing it', async () => {
+  // Simulates a crawl-carried (or user-supplied auth) session cookie that is
+  // ALREADY on the base fuzzHeaders before this form is ever touched, plus a
+  // SEPARATE cookie the form's own page sets (e.g. a CSRF-scoped cookie). The
+  // endpoint requires BOTH — the real-world shape of an app whose auth session
+  // and its per-form CSRF cookie are named differently. Before mergeCookieHeaders,
+  // sessionHeaders() fully replaced Cookie with just the form's own value on every
+  // request, silently dropping the base session and breaking this exact case.
+  let issued: string | null = null;
+  await withServer(async (req, res) => {
+    if (req.method === 'GET') {
+      issued = 'tok-' + Math.random().toString(16).slice(2, 10);
+      res.writeHead(200, { 'Content-Type': 'text/html', 'Set-Cookie': 'csrf_sid=form-session-only; Path=/' });
+      res.end(`<!doctype html><html><body>
+        <form method="POST" action="/settings">
+          <input type="hidden" name="csrf_token" value="${issued}">
+          <input name="id" placeholder="setting id">
+        </form></body></html>`);
+      return;
+    }
+    const body = await readBody(req);
+    const params = new URLSearchParams(body);
+    const cookieHeader = req.headers.cookie || '';
+    const hasBaseSession = /(?:^|;\s*)sid=base-crawl-session\b/.test(cookieHeader);
+    const hasFormCookie = /(?:^|;\s*)csrf_sid=form-session-only\b/.test(cookieHeader);
+    const tokenOk = params.get('csrf_token') === issued;
+    if (!hasBaseSession || !hasFormCookie || !tokenOk) { res.writeHead(403); return res.end('rejected'); }
+    const id = params.get('id') || '';
+    let html = '<!doctype html><html><body>setting';
+    if (/['"]/.test(id)) html += `<pre>You have an error in your SQL syntax; check the manual near '${id}'</pre>`;
+    res.writeHead(200, { 'Content-Type': 'text/html' });
+    res.end(html + '</body></html>');
+  }, async (port) => {
+    const base = `http://127.0.0.1:${port}`;
+    const targets: InjectableTarget[] = [
+      { url: `${base}/settings`, method: 'POST', params: ['id', 'csrf_token'], source: 'form', discoveredOnPage: `${base}/settings-form` },
+    ];
+    // The base session cookie a crawl (or user auth) already established, BEFORE
+    // this form's own page is ever fetched.
+    const baseHeaders = { ...HEADERS, Cookie: 'sid=base-crawl-session' };
+    const { findings } = await fuzzDiscoveredTargets(targets, baseHeaders);
+    const sqli = findings.find((f) => /SQL Injection/i.test(f.testName));
+    assert.ok(sqli, 'the sink requires BOTH cookies together — the base session must survive the form-cookie merge');
+    assert.ok(!JSON.stringify(sqli.evidence).includes('base-crawl-session'), 'cookie values must be redacted in the stored receipt');
+  });
+});

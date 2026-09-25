@@ -108,10 +108,14 @@ export async function probeExposedSourceMaps(
     }
   }
 
-  const ua = headers["User-Agent"] || SCANNER_USER_AGENT;
+  // Every candidate is same-origin with the scanned app (extractScriptSrcs /
+  // extractSourceMappingUrls both filter to it), so forwarding the full header
+  // set — including any session Cookie the crawl carries — is safe here, unlike
+  // the cross-origin Firebase/bucket probes. A .map is usually a public static
+  // asset, but this reaches the rare case where it isn't served without a session.
   const out: ExposedPathEntry[] = [];
   for (const mapUrl of [...candidates].slice(0, max)) {
-    const r = await timedGet(mapUrl, { "User-Agent": ua });
+    const r = await timedGet(mapUrl, { "User-Agent": SCANNER_USER_AGENT, ...headers });
     if (!r || r.status !== 200 || !isSourceMap(r.text)) continue;
     let path = mapUrl;
     try { path = new URL(mapUrl).pathname; } catch { /* keep full */ }
