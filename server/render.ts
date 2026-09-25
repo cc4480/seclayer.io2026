@@ -1,4 +1,5 @@
 import net from "net";
+import { installEgressGuard } from "./browserEgress.js";
 
 // Optional headless rendering. Playwright is loaded DYNAMICALLY and only when
 // ENABLE_BROWSER_RENDERING=true; if the package or a browser binary is not
@@ -30,9 +31,9 @@ export function isScreenshotEnabled(): boolean {
   return process.env.ENABLE_TARGET_SCREENSHOT === "true";
 }
 
-// Best-effort synchronous block of obviously-internal request hosts inside the
-// browser (defense in depth; rendering should run in an egress-restricted env).
-// Exported so the DOM-XSS probe reuses the exact same SSRF filter.
+// Cheap synchronous pre-check that rejects obviously-internal targets before a
+// browser is launched. NOT the SSRF boundary — it never resolves DNS; the real
+// enforcement is installEgressGuard (browserEgress.ts) on every request.
 export function hostLooksInternal(hostname: string): boolean {
   const h = hostname.replace(/^\[|\]$/g, "").toLowerCase();
   if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal")) return true;
@@ -72,21 +73,12 @@ export async function renderPage(
   let browser: any;
   try {
     browser = await pw.chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
-    const ctx = await browser.newContext({ extraHTTPHeaders: extraHeaders, ignoreHTTPSErrors: true });
+    const ctx = await browser.newContext({ extraHTTPHeaders: extraHeaders, ignoreHTTPSErrors: true, serviceWorkers: "block" });
     const page = await ctx.newPage();
 
-    // Block requests to internal hosts and non-http schemes.
-    await page.route("**/*", (route: any) => {
-      try {
-        const u = new URL(route.request().url());
-        if ((u.protocol !== "http:" && u.protocol !== "https:") || hostLooksInternal(u.hostname)) {
-          return route.abort();
-        }
-      } catch {
-        return route.abort();
-      }
-      return route.continue();
-    });
+    // Every request (navigation, subresource, redirect hop) goes through the
+    // DNS-pinned SSRF-safe fetch; see browserEgress.ts.
+    await installEgressGuard(page);
 
     const origin = new URL(url).origin;
     const requested = new Set<string>();
@@ -135,10 +127,10 @@ export interface ScreenshotResult {
 // problem (feature disabled, playwright/browser missing, SSRF-blocked host,
 // navigation/timeout error) so a capture failure can never fail the scan.
 //
-// Same SSRF hardening as renderPage(): every request the page makes is filtered
-// against hostLooksInternal and non-http schemes, so a redirect or subresource
-// cannot pull the browser into internal infrastructure. Should still run in an
-// egress-restricted environment as defense in depth.
+// Same SSRF hardening as renderPage(): every request the page makes is proxied
+// through the DNS-pinned guardedFetch (browserEgress.ts), so a redirect,
+// subresource, or hostname resolving to an internal address cannot pull the
+// browser into internal infrastructure.
 export async function captureScreenshot(
   url: string,
   extraHeaders: Record<string, string>,
@@ -179,18 +171,9 @@ export async function captureScreenshot(
     });
     const page = await ctx.newPage();
 
-    // Block internal hosts and non-http schemes for every request (nav + subresource).
-    await page.route("**/*", (route: any) => {
-      try {
-        const u = new URL(route.request().url());
-        if ((u.protocol !== "http:" && u.protocol !== "https:") || hostLooksInternal(u.hostname)) {
-          return route.abort();
-        }
-      } catch {
-        return route.abort();
-      }
-      return route.continue();
-    });
+    // Every request (navigation, subresource, redirect hop) goes through the
+    // DNS-pinned SSRF-safe fetch; see browserEgress.ts.
+    await installEgressGuard(page);
 
     // Refuse to end up on an internal origin after redirects.
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: timeoutMs }).catch(() => {});

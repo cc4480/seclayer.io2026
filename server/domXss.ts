@@ -11,6 +11,7 @@
 import crypto from "crypto";
 import type { ExploitEvidence } from "../src/types.js";
 import { isRenderingEnabled, hostLooksInternal } from "./render.js";
+import { installEgressGuard } from "./browserEgress.js";
 
 export interface DomXssHit {
   payload: string; // the full location.hash value that executed
@@ -106,16 +107,9 @@ const playwrightDriver: DomXssDriver = async (url, headers, payloads, token) => 
     let dialogFired = false;
     page.on("dialog", (d: any) => { if ((d.message() || "").includes(token)) dialogFired = true; d.dismiss().catch(() => {}); });
 
-    // Same SSRF filter as render.ts for every request the page makes.
-    await page.route("**/*", (route: any) => {
-      try {
-        const ru = new URL(route.request().url());
-        if ((ru.protocol !== "http:" && ru.protocol !== "https:") || hostLooksInternal(ru.hostname)) return route.abort();
-      } catch {
-        return route.abort();
-      }
-      return route.continue();
-    });
+    // Every request (navigation, subresource, redirect hop) goes through the
+    // DNS-pinned SSRF-safe fetch; see browserEgress.ts.
+    await installEgressGuard(page);
 
     for (const payload of payloads) {
       dialogFired = false;
