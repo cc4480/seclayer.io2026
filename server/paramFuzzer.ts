@@ -182,8 +182,15 @@ export async function fuzzDiscoveredTargets(
   // POST endpoint, so it's the only place that ever sees these bodies at all.
   // Capped independently of MAX_REQUESTS so it can't grow unbounded even on a
   // very chatty target.
-  const MAX_CAPTURES = 30;
+  //
+  // Budgeted PER ENDPOINT as well as globally. A plain first-N cap let the
+  // first few endpoints' responses fill every slot, so an endpoint fuzzed later
+  // was never examined — Tier 2's weak reset token on /api/forgot-password went
+  // unreported for exactly that reason (found 2026-09-25).
+  const MAX_CAPTURES = 60;
+  const MAX_CAPTURES_PER_ENDPOINT = 3;
   const captures: FuzzCapture[] = [];
+  const capturesPerEndpoint = new Map<string, number>();
 
   // Kept in sync with server/redTeam/sqlInjection.ts's SQL_ERROR_SIGNATURE —
   // see its comment for why the bare "near "X": syntax error"/SQLITE_ERROR
@@ -302,6 +309,11 @@ export async function fuzzDiscoveredTargets(
   };
   const captureResponse = (url: string, res: Response, text: string): void => {
     if (captures.length >= MAX_CAPTURES) return;
+    let endpoint = url;
+    try { endpoint = new URL(url).pathname; } catch { /* keep as-is */ }
+    const seen = capturesPerEndpoint.get(endpoint) || 0;
+    if (seen >= MAX_CAPTURES_PER_ENDPOINT) return;
+    capturesPerEndpoint.set(endpoint, seen + 1);
     captures.push({ url, contentType: res.headers.get("content-type") || "", text: text.slice(0, 100_000) });
   };
 

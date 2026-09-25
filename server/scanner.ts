@@ -305,6 +305,28 @@ export async function runDiagnostics(
       // authedFetch, so this stays inside the same-origin boundary.
       crawlSessionCookie = crawl.sessionCookie || "";
 
+      // Weak-session-token probe, run FIRST after the crawl. It spends exactly one
+      // real login, and every later POST probe (prototype pollution, price
+      // tampering, webhook signature, then fuzzing) also hits the login form —
+      // on a target with a login rate limiter (Tier 1: 5 per 15 min) those
+      // used the allowance up and this login got a 429, so a real weak token
+      // went unreported. Found by re-running the Tier 1 fixture 2026-09-25.
+      let weakTokenProbed = false;
+      const runWeakTokenProbe = async (targets: typeof crawl.targets) => {
+        if (!allowAggressiveProbes || !opts.loginCredentials) return;
+        const loginTarget = findLoginTarget(targets);
+        if (!loginTarget) return;
+        weakTokenProbed = true;
+        emit?.("system", `Testing session token strength via ${loginTarget.url}…`);
+        try {
+          const weakToken = await probeWeakSessionToken(loginTarget, opts.loginCredentials, { ...postCrawlHeaders, "Cache-Control": "no-cache" });
+          if (weakToken) result.redTeamFindings = [...(result.redTeamFindings || []), weakToken];
+        } catch (e) {
+          console.warn("Weak session-token probe encountered an error", e);
+        }
+      };
+      await runWeakTokenProbe(crawl.targets);
+
       // Exposed JavaScript source maps (passive, same-origin): a shipped .js.map
       // reconstructs the original un-minified source. Runs unconditionally like
       // the sensitive-path probing above — it only GETs the target's OWN .map
@@ -535,18 +557,11 @@ export async function runDiagnostics(
       // every discovered form (including this same login form) with many
       // payloads, which can exhaust a target's own login rate limiter before
       // this probe's one legitimate login gets a turn — so it goes first.
-      if (allowAggressiveProbes && opts.loginCredentials) {
-        const loginTarget = findLoginTarget(allTargets);
-        if (loginTarget) {
-          emit?.("system", `Testing session token strength via ${loginTarget.url}…`);
-          try {
-            const weakToken = await probeWeakSessionToken(loginTarget, opts.loginCredentials, { ...postCrawlHeaders, "Cache-Control": "no-cache" });
-            if (weakToken) result.redTeamFindings = [...(result.redTeamFindings || []), weakToken];
-          } catch (e) {
-            console.warn("Weak session-token probe encountered an error", e);
-          }
-        }
-      }
+      //
+      // Normally it already ran right after the crawl (see runWeakTokenProbe
+      // above); this later call only covers a login form that browser rendering
+      // surfaced after that point.
+      if (!weakTokenProbed) await runWeakTokenProbe(allTargets);
 
       // Mapping (crawl) is always allowed — it's passive same-origin GETs.
       // Fuzzing the discovered parameters is an active exploit attempt, so it
