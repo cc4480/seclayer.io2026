@@ -20,7 +20,8 @@ railway variables --service seclayer-app --kv | grep -c '^DATABASE_URL='
 curl -s https://seclayer.app/api/system/health
 ```
 
-Expect `DATABASE_URL` present, and `checks.database: ok`.
+Expect `DATABASE_URL` present, and `"status":"Online"` (it reads `Degraded` with a 503
+when the database is unreachable).
 
 **Failure signature.** `createDb()` falls back to SQLite whenever `DATABASE_URL`
 is absent. The app still boots and looks perfectly healthy while serving the
@@ -37,12 +38,13 @@ holds the pre-migration database, and copies are in
 
 ```
 for i in $(seq 1 40); do
-  curl -s "https://seclayer.app/api/system/health?cb=$RANDOM$i" |
+  curl -s -H "X-Health-Detail: $HEALTH_DETAIL_TOKEN" "https://seclayer.app/api/system/health?cb=$RANDOM$i" |
     python -c "import sys,json;print(json.load(sys.stdin).get('instance'))"
 done | sort | uniq -c
 ```
 
-Expect three distinct instance ids. Sample ~40 times; smaller samples regularly
+Expect three distinct instance ids. The id is operator-only: export
+`HEALTH_DETAIL_TOKEN` (the value set on the service) first, or every line prints `None`. Sample ~40 times; smaller samples regularly
 miss one.
 
 **Why the id exists.** Uptime cannot separate replicas that started together —

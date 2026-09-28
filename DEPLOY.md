@@ -175,7 +175,11 @@ NODE_ENV=production APP_URL=https://your-host RESEND_API_KEY=re_... node dist/se
 
 ```bash
 curl -fsS https://your-host/api/system/health
-# {"status":"Online","version":"...","timestamp":"..."}
+# {"status":"Online","version":"..."}
+
+# Uptime, instance id and memory are operator-only. Set HEALTH_DETAIL_TOKEN on
+# the service (any long random string), then:
+curl -fsS -H "X-Health-Detail: $HEALTH_DETAIL_TOKEN" https://your-host/api/system/health
 ```
 
 On boot the server also recovers any scans left mid-flight by a prior

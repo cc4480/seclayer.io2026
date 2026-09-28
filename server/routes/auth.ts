@@ -8,7 +8,7 @@ import { rateLimit } from "../rateLimit.js";
 import { sendEmail, buildLoginCodeEmail, isEmailConfigured } from "../email.js";
 import { LOGIN_CODE_TTL_MS, normalizeLoginCode, normalizeLoginEmail } from "../loginCode.js";
 import crypto from "node:crypto";
-import { INSTANCE_ID } from "../instance.js";
+import { healthHandler } from "../healthCheck.js";
 import { verifyGoogleIdToken } from "../googleAuth.js";
 import { asyncHandler } from "../asyncHandler.js";
 import type { RouteContext } from "./context.js";
@@ -16,33 +16,12 @@ import type { RouteContext } from "./context.js";
 export function registerAuthRoutes(app: express.Express, ctx: RouteContext) {
   const { requireAuth, getUserId, cookieOptions, sessionCookie, nmapAvailable } = ctx;
 
-  // Liveness + readiness probe. Actually pings the datastore rather than
-  // reporting a hardcoded "Online", so an orchestrator (or the Docker
-  // HEALTHCHECK) can detect a process that is up but has lost its database and
-  // pull it out of rotation. Returns 503 when the DB is unreachable.
-  app.get("/api/system/health", asyncHandler(async (req, res) => {
-    const dbOk = (await db.healthy());
-    res.status(dbOk ? 200 : 503).json({
-      status: dbOk ? "Online" : "Degraded",
-      version: config.appVersion,
-      checks: { database: dbOk ? "ok" : "error" },
-      uptimeSeconds: Math.round(process.uptime()),
-      // Opaque per-process id, regenerated on every boot. Without it there is no
-      // way to tell from outside whether one replica is serving or five: uptime
-      // cannot separate replicas that started together. Deliberately random
-      // rather than RAILWAY_REPLICA_ID so this leaks no platform detail — it only
-      // has to differ between processes.
-      instance: INSTANCE_ID,
-      // Resident set size, for capacity work. A scan holds a headless browser
-      // and hundreds of sockets, so how far concurrency can safely go is a
-      // memory question — and without this the only way to read it was
-      // `railway ssh` into the container, which a load-test harness cannot do.
-      // Deliberately just a number of megabytes: it discloses nothing about the
-      // host, the workload, or any user.
-      memory: { rssMb: Math.round(process.memoryUsage().rss / 1048576) },
-      timestamp: new Date().toISOString(),
-    });
-  }));
+  // Public summary for everyone; operator detail only with HEALTH_DETAIL_TOKEN.
+  app.get("/api/system/health", asyncHandler(healthHandler({
+    healthy: () => db.healthy(),
+    appVersion: config.appVersion,
+    detailToken: config.healthDetailToken,
+  })));
 
   // Public, unauthenticated: the landing page needs to know whether scans are
   // free BEFORE anyone signs in, or it shows buy buttons that can only fail.

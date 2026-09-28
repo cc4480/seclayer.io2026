@@ -20,11 +20,13 @@
 //   concurrency            how many scans were in-flight at each sample, so you
 //                          can see whether the configured cap is really reached
 //   memory                 process RSS, sampled through the run, to find the
-//                          per-scan cost that decides how far concurrency can go
+//                          per-scan cost that decides how far concurrency can go.
+//                          Operator-only: needs HEALTH_DETAIL_TOKEN set on the
+//                          server AND exported in this shell (same value).
 //
 // Usage:
 //   node test-targets/hardened-app.mjs 4101 &
-//   node test-targets/loadtest.mjs --count 100 --base http://127.0.0.1:3100
+//   HEALTH_DETAIL_TOKEN=... node test-targets/loadtest.mjs --count 100 --base http://127.0.0.1:3100
 //
 // Options:
 //   --count N        how many scans to submit (default 100)
@@ -184,9 +186,11 @@ async function main() {
 
     let rssMb = null;
     try {
-      const h = await fetch(`${BASE}/api/system/health`).then((r) => r.json());
+      // Memory is operator-only: sent when HEALTH_DETAIL_TOKEN is in the environment.
+      const detail = process.env.HEALTH_DETAIL_TOKEN;
+      const h = await fetch(`${BASE}/api/system/health`, detail ? { headers: { "X-Health-Detail": detail } } : {}).then((r) => r.json());
       rssMb = h?.memory?.rssMb ?? null;
-    } catch { /* health may not expose memory */ }
+    } catch { /* health exposes memory only with HEALTH_DETAIL_TOKEN */ }
 
     samples.push({ t: Date.now() - t0, running, done, rssMb });
 
@@ -216,6 +220,7 @@ async function main() {
   console.log(`  throughput          ${(finished.length / (wall / 60000)).toFixed(1)} scans/min`);
   console.log(`  peak concurrency    ${peakConc}   <- the cap actually reached`);
   if (peakRss) console.log(`  peak RSS            ${peakRss} MB`);
+  else console.log(`  peak RSS            unavailable: health returned no memory; set HEALTH_DETAIL_TOKEN on the server and export the same value here`);
   console.log("");
   console.log(`  ${pad("", 20)}${pad("p50", 9)}${pad("p90", 9)}${pad("p99", 9)}max`);
   console.log(`  ${pad("queue wait", 20)}${pad(fmt(pct(waits, 50)), 9)}${pad(fmt(pct(waits, 90)), 9)}${pad(fmt(pct(waits, 99)), 9)}${fmt(waits.at(-1) ?? 0)}`);
