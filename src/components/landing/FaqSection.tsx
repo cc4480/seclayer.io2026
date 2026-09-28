@@ -14,7 +14,7 @@ const FAQS: { q: string; a: string }[] = [
   },
   {
     q: 'Does it test my API, not just my web pages?',
-    a: 'Yes. On a verified target it discovers your OpenAPI/Swagger schema — or you can point it at one — and fuzzes every declared operation: each path, method, query parameter and JSON/form body field, run through the exact same injection engine and proof-gating as the rest of the scan. It also probes GraphQL introspection exposure. Read operations are exercised under active probing; state-changing operations only under the aggressive opt-in, so nothing that could mutate data fires unless you explicitly ask for it.',
+    a: 'Yes. On a verified target it discovers your OpenAPI/Swagger schema — or you can point it at one — and fuzzes every declared operation: each path, method, query parameter and JSON/form body field, run through the exact same injection engine and proof-gating as the rest of the scan. It also probes GraphQL introspection exposure. Any active scan can submit real POST requests to forms and API endpoints it discovers, which can create or change records on the target; the aggressive opt-in adds a further set of more invasive checks (prototype pollution, price manipulation, webhook-signature probing). Test against staging where you can.',
   },
   {
     q: 'Is it safe or legal to scan a site I don’t own?',
@@ -30,7 +30,7 @@ const FAQS: { q: string; a: string }[] = [
   },
   {
     q: 'What happens to my scan data — is it private?',
-    a: 'Scan reports are private to your account by default. You can optionally mint a read-only public share link for one specific report and revoke it at any time; a share link only ever exposes that single report, never your account or scan history.',
+    a: 'Scan reports are private. When a scan finishes we email you a read-only link to that one report so you can open it without signing in — a link only ever exposes that single report, never your account or scan history — and you can revoke it at any time from the report page.',
   },
   {
     q: 'Why is Seclayer closed source?',
@@ -46,7 +46,7 @@ const FAQS: { q: string; a: string }[] = [
   },
   {
     q: 'Can Seclayer fix the issues, not just find them?',
-    a: 'Every finding already ships a copy-paste fix prompt for your AI agent. Beyond that, the @seclayer/mcp CLI (and a matching GitHub Action) can open a pull request that fixes a proven finding for you: the agent runs entirely inside your own CI job — it reads and edits your files and runs your tests there, and the backend only ever exchanges the message transcript, never your source code. It always opens a PR for review and never merges, one branch per finding.',
+    a: 'Every finding already ships a copy-paste fix prompt for your AI agent. Beyond that, the @seclayer/mcp CLI (and a matching GitHub Action) can open a pull request that fixes a proven finding for you: the agent runs entirely inside your own CI job — it reads and edits your files and runs your tests there, and the contents of any file it reads are relayed through Seclayer\'s backend to DeepSeek to generate the fix, but never stored. It always opens a PR for review and never merges, one branch per finding.',
   },
   {
     q: 'Can I keep a target monitored, not just scan it once?',

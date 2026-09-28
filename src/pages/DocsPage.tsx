@@ -13,7 +13,7 @@ const PILLARS = [
   },
   {
     key: 'DAST', name: 'Dynamic Audit', icon: Globe, mode: 'Passive recon + active fuzz (gated)',
-    what: 'Crawls the site to map real links, forms, and JS-discovered endpoints; probes for commonly-exposed sensitive paths (config files, dotfiles, backup archives); and, once ownership is verified, fuzzes discovered parameters with a range of injection classes. When the target exposes an OpenAPI/Swagger schema (auto-discovered or supplied), it also fuzzes every declared API operation — reads under active probing, state-changing operations only under the aggressive opt-in.',
+    what: 'Crawls the site to map real links, forms, and JS-discovered endpoints; probes for commonly-exposed sensitive paths (config files, dotfiles, backup archives); and, once ownership is verified, fuzzes discovered parameters with a range of injection classes — including real POST submissions to forms and API endpoints, which can create or change records on the target. When the target exposes an OpenAPI/Swagger schema (auto-discovered or supplied), it also fuzzes every declared API operation; the aggressive opt-in adds a further set of more invasive checks (prototype pollution, price manipulation, webhook-signature probing).',
     why: 'Most exploitable bugs live in endpoints and parameters nobody documented. Mapping the real, crawled surface — not a guessed one — is what makes the active probes that follow actually relevant to this specific app.',
   },
   {
@@ -266,10 +266,10 @@ export default function DocsPage({ onNavigate }: DocsPageProps) {
 
             <Section id="data" title="Data handling & privacy">
               <p>
-                Scan reports, findings, and evidence receipts belong to your account and are private by default —
-                nobody else can see them. You can optionally mint a read-only public share link for one specific
-                report; it exposes only that report, never your account or scan history, and you can revoke it at
-                any time.
+                Scan reports, findings, and evidence receipts belong to your account and are private — nobody
+                else can see them. When a scan finishes we email you a read-only link to that one report so you
+                can open it without signing in; it exposes only that report, never your account or scan history,
+                and you can revoke it at any time from the report page.
               </p>
               <p>
                 If you generate a developer API key, the raw secret is shown exactly once at creation and is never

@@ -611,6 +611,10 @@ export class PostgresDb implements Db {
     await this.run("UPDATE autofix_sessions SET status = ?, updatedAt = ? WHERE id = ?", [status, new Date().toISOString(), id]);
     return (await this.getAutofixSession(id))!;
   }
+  async countAutofixSessionsSince(userId: string, sinceIso: string): Promise<number> {
+    const row = await this.get("SELECT COUNT(*) AS n FROM autofix_sessions WHERE userId = ? AND createdAt >= ?", [userId, sinceIso]);
+    return Number(row?.n ?? 0);
+  }
 
   // --- API Keys -------------------------------------------------------------
   async listApiKeys(userId: string): Promise<ApiKey[]> {

@@ -160,7 +160,7 @@ export default function ScanLauncher(props: Props) {
                   <input type="checkbox" checked={aggressiveEnabled} onChange={(e) => setAggressiveEnabled(e.target.checked)} disabled={isPerformingAction} className="accent-purple-500" id="aggressive-enable" />
                   <span className="text-[10px] font-mono uppercase tracking-wider text-purple-300">Aggressive tier — SSTI · LFI · XXE · CORS · CRLF · open-redirect · NoSQL</span>
                 </label>
-                <p className="mt-2 text-[10px] font-mono text-[#a1a1aa]"><span className="text-purple-300">On by default.</span> More invasive but non-destructive probes (oracle/OOB-proven, no writes or DoS). Runs on the <span className="text-[#22c55e]">Active Scan</span> against a verified/owned target — uncheck for a red-team-only run. Only scan targets you're authorized to test.</p>
+                <p className="mt-2 text-[10px] font-mono text-[#a1a1aa]">More invasive probes: prototype pollution, price-manipulation and webhook-signature checks, sent as real POST requests to discovered API and form endpoints — these can create or change records on the target. Runs on the <span className="text-[#22c55e]">Active Scan</span> against a verified/owned target — uncheck for a red-team-only run. Only scan targets you're authorized to test, ideally staging rather than production.</p>
               </div>
             </div>
           )}

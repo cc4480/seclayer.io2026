@@ -91,7 +91,7 @@ export default function Dashboard({
   // XXE, CORS, CRLF, open redirect, NoSQL. ON by default so the Active Red-Team
   // Scan is a single-click full sweep; uncheck it in Advanced Options for a
   // red-team-only run. Server-side it still only runs on a verified/owned target.
-  const [aggressiveEnabled, setAggressiveEnabled] = useState(() => LS.read('sl_aggressiveEnabled', true));
+  const [aggressiveEnabled, setAggressiveEnabled] = useState(() => LS.read('sl_aggressiveEnabled', false));
   const [bolaA, setBolaA] = useState(() => LS.read('sl_bolaA', DEFAULT_BOLA_A));
   const [bolaB, setBolaB] = useState(() => LS.read('sl_bolaB', DEFAULT_BOLA_B));
 

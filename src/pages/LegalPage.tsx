@@ -66,7 +66,10 @@ function Privacy() {
         <ul className="list-disc pl-5 space-y-2">
           <li>We do not sell or rent your data.</li>
           <li>We do not use your scan data to advertise to you.</li>
-          <li>We do not share reports with other users. Reports are private to your account by default.</li>
+          <li>
+            We do not share reports with other users. Each finished report is reachable only through its own
+            unguessable link, which we email only to you — see "Share links" below.
+          </li>
         </ul>
       </Section>
 
@@ -74,8 +77,13 @@ function Privacy() {
         <p>Operating the service means a few processors necessarily see some data:</p>
         <ul className="list-disc pl-5 space-y-2">
           <li><strong className="text-zinc-200">Railway</strong> — hosting and infrastructure.</li>
-          <li><strong className="text-zinc-200">Resend</strong> — delivers sign-in emails. Receives your email address.</li>
-          <li><strong className="text-zinc-200">DeepSeek</strong> — writes the report narrative. Receives the scan findings for the report being generated. It does not receive your email address or account details.</li>
+          <li><strong className="text-zinc-200">Resend</strong> — delivers sign-in emails and the report-ready email (which contains a share link to that one report). Receives your email address.</li>
+          <li>
+            <strong className="text-zinc-200">DeepSeek</strong> — writes the report narrative and powers the
+            optional auto-fix agent. Receives the scan findings for the report being generated, and — only if
+            you run auto-fix — the contents of files that agent reads while producing a fix. It does not receive
+            your email address or account details, and does not store file contents.
+          </li>
           <li><strong className="text-zinc-200">Google</strong> — only if you choose Sign in with Google.</li>
           <li><strong className="text-zinc-200">Stripe</strong> — only if credit purchases are enabled. Card details go to Stripe directly; we never see or store them.</li>
         </ul>
@@ -83,16 +91,17 @@ function Privacy() {
 
       <Section title="Share links">
         <p>
-          You can mint a read-only public link for a single report. Anyone with that link can read that one
-          report — it exposes nothing else about your account or scan history. You can revoke it at any time,
-          and no share link exists unless you create one.
+          When a scan finishes, we create a read-only link to that one report and email it to you, so you can
+          open your report from your phone without needing to be signed in. Anyone who has that exact link can
+          read that one report — it exposes nothing else about your account or scan history. You can revoke it
+          at any time from the report page, which permanently breaks the link.
         </p>
       </Section>
 
       <Section title="Retention and deletion">
         <p>
           Scans and account records are kept until you delete them or ask us to close your account. Sign-in
-          links expire after 15 minutes and can be used once. Sessions expire after 30 days.
+          codes expire after 10 minutes and can be used once. Sessions expire after 30 days.
         </p>
         <p>
           To delete your account and its data, email{' '}
@@ -144,6 +153,13 @@ function Terms() {
           Because of this, active exploit probing is gated: it only runs against a domain once you have proven
           ownership of it through DNS or a well-known file. Unverified targets get passive reconnaissance only.
           Do not attempt to circumvent that gate.
+        </p>
+        <p>
+          Active scans send real requests, including POST submissions to forms and API endpoints they discover,
+          and this can create or change records on the target — for example a contact form, a sign-up, or (with
+          the aggressive tier) a price or webhook probe. We do not attempt destructive requests against existing
+          records, but we cannot guarantee a target has no side effect from receiving valid-looking traffic.
+          Test against staging where you can, and back up production targets you scan.
         </p>
         <p>
           You are solely responsible for the targets you submit and for any consequences of scanning them. You

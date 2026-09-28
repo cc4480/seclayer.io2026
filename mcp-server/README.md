@@ -248,9 +248,10 @@ authenticated via `GH_TOKEN`/`GITHUB_TOKEN`) on `PATH`.
 - **No new secret required.** The fix agent is DeepSeek, proxied through the
   same Seclayer backend and billed through the same `SECLAYER_API_KEY` credits
   as every other MCP call — there's no separate AI key to provision.
-- **Seclayer's servers never receive your source.** The backend only ever
-  exchanges a message transcript and tool-call results; every file read, file
-  edit, and test run happens locally, inside your own CI job.
+- **Your source code is relayed, not stored.** Every file read, file edit, and
+  test run happens locally, inside your own CI job — but the contents of any
+  file the agent reads are relayed through Seclayer's backend to DeepSeek to
+  generate the fix. Seclayer does not store them.
 - **Only proven/high-confidence findings qualify.** A finding is eligible only
   when it's not suppressed, is at or above `--fail-on`, and either carries a
   replayable exploit receipt or a `high` confidence rating — this ties

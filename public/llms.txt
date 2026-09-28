@@ -29,12 +29,12 @@
 ## Remediation
 
 - Every finding ships a copy-paste fix prompt for your AI coding agent.
-- **Auto-fix pull requests:** the `@seclayer/mcp` CLI (and a matching GitHub Action) can open a PR that fixes a proven finding. The agent runs entirely inside your own CI job — it reads and edits your files and runs your tests there; the backend only exchanges the message transcript, never your source code. It always opens a PR for review and never merges.
+- **Auto-fix pull requests:** the `@seclayer/mcp` CLI (and a matching GitHub Action) can open a PR that fixes a proven finding. The agent runs entirely inside your own CI job — it reads and edits your files and runs your tests there; file contents the agent reads are relayed through Seclayer's backend to DeepSeek to generate the fix, but never stored. It always opens a PR for review and never merges.
 
 ## Operations
 
 - **Continuous monitoring:** put a target on a re-scan cadence (daily, weekly, monthly); a Slack-compatible webhook fires only when a result is actionable (a live high or critical finding), not on routine runs.
-- **Privacy:** scan reports are private to your account by default. You can mint a single read-only public share link per report and revoke it at any time.
+- **Privacy:** scan reports are private. When a scan finishes we email you a read-only link to that one report; you can revoke it at any time.
 
 ## The seven AppSec pillars
 

@@ -773,6 +773,17 @@ class SqliteDb {
     return (await this.getAutofixSession(id))!;
   }
 
+  // Counts this user's autofix starts since `sinceIso`, for the daily cap in
+  // server/routes/autofix.ts. Sessions are free to start while FREE_MODE is on
+  // (see autofix.ts), so without this a signed-in caller could open unlimited
+  // sessions against the founder's DeepSeek key.
+  async countAutofixSessionsSince(userId: string, sinceIso: string): Promise<number> {
+    const row = this.db.prepare(
+      'SELECT COUNT(*) as n FROM autofix_sessions WHERE userId = ? AND createdAt >= ?'
+    ).get(userId, sinceIso) as { n: number };
+    return row.n;
+  }
+
   // Resource-ceiling guard, not an authorization restriction: at most one
   // in-flight nmap scan per user at a time, since a full 65535-port +
   // vuln-script sweep is heavy. The launch route 409s a second attempt.
