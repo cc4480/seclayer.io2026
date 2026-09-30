@@ -53,6 +53,38 @@ export interface ResponseView {
   status: number;
   body: string;
   headers: string; // serialized "key: value\n" lines
+  // Path (and query) that was requested. Lets a word matcher tell a page that
+  // exposes something from a page that merely echoes the URL back at us.
+  requestPath?: string;
+}
+
+// Catch-all and bot-challenge pages routinely echo the requested path back: in
+// a form action, a canonical link, an embedded JSON blob. A word such as
+// "swagger-ui" then matches the request itself rather than anything the server
+// exposes: reddit's challenge page produced a "Swagger UI Exposed" finding that
+// way. Removing the echo leaves a genuine hit intact, because a real Swagger UI
+// page carries its own markers (SwaggerUIBundle, "Swagger UI") beyond the path.
+function withoutPathEcho(text: string, requestPath: string): string {
+  const variants = new Set([requestPath]);
+  try {
+    variants.add(encodeURI(requestPath));
+    variants.add(decodeURI(requestPath));
+  } catch {
+    /* malformed escape: the raw form above still applies */
+  }
+  let out = text;
+  for (const v of variants) if (v.length >= 3) out = out.split(v).join("");
+  return out;
+}
+
+// Only a word that is itself part of the requested path can be satisfied by an
+// echo, so only those are matched against the scrubbed text. Everything else
+// ("Index of /", a file signature) sees the response untouched.
+function includesWord(hay: string, word: string, requestPath?: string): boolean {
+  if (requestPath && requestPath.toLowerCase().includes(word.toLowerCase())) {
+    return withoutPathEcho(hay, requestPath).includes(word);
+  }
+  return hay.includes(word);
 }
 
 function evalMatcher(m: Matcher, r: ResponseView): boolean {
@@ -63,7 +95,8 @@ function evalMatcher(m: Matcher, r: ResponseView): boolean {
     const hay = m.part === "header" ? r.headers : m.part === "status" ? String(r.status) : r.body;
     if (m.type === "word" && m.words && m.words.length) {
       const cond = m.condition || "or";
-      result = cond === "and" ? m.words.every((w) => hay.includes(w)) : m.words.some((w) => hay.includes(w));
+      const has = (w: string) => includesWord(hay, w, r.requestPath);
+      result = cond === "and" ? m.words.every(has) : m.words.some(has);
     } else if (m.type === "regex" && m.regex) {
       try {
         // Multiline + case-insensitive: ^/$ match line boundaries as authors
@@ -134,7 +167,9 @@ export async function runTemplate(
       res.headers.forEach((v, k) => {
         headers += `${k}: ${v}\n`;
       });
-      if (matchResponse(req.matchers, req.matchersCondition, { status: res.status, body, headers })) {
+      const u = new URL(url);
+      const requestPath = u.pathname + u.search;
+      if (matchResponse(req.matchers, req.matchersCondition, { status: res.status, body, headers, requestPath })) {
         return toFinding(t, url);
       }
     } catch {

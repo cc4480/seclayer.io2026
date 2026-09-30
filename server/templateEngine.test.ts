@@ -188,3 +188,27 @@ test('shipped templates are well-formed', () => {
     assert.ok(t.requests.length > 0 && t.requests.every((r) => r.path && r.matchers.length > 0));
   }
 });
+
+test('a challenge page that echoes the requested path is not an exposed Swagger UI', async () => {
+  // Shape of reddit's bot-challenge response: 200, and the path reflected in a form action.
+  const echo = (u: string) => new URL(u).pathname;
+  const challenge = async (u: string) =>
+    new Response(`<html><title>Reddit</title><form hidden method="GET" action="${echo(u)}"><input name="solution"></form></html>`, { status: 200 });
+  const swagger = TEMPLATES.find((x) => x.id === 'swagger-ui-exposed')!;
+  assert.equal(await runTemplate(swagger, 'https://example.com', challenge), null);
+  const jolokia = TEMPLATES.find((x) => x.id === 'jolokia-exposed')!;
+  assert.equal(await runTemplate(jolokia, 'https://example.com', challenge), null);
+});
+
+test('a real Swagger UI page still matches once the path echo is removed', async () => {
+  const real = async (u: string) =>
+    new Response(`<html><title>Swagger UI</title><link rel="stylesheet" href="./swagger-ui.css"><script src="./swagger-ui-bundle.js"></script><!-- ${new URL(u).pathname} --></html>`, { status: 200 });
+  const swagger = TEMPLATES.find((x) => x.id === 'swagger-ui-exposed')!;
+  const f = await runTemplate(swagger, 'https://example.com', real);
+  assert.equal(f?.title, 'Swagger UI Exposed');
+});
+
+test('path-echo scrubbing leaves words unrelated to the path alone', () => {
+  const dirListing = { status: 200, body: '<title>Index of /backup/</title>', headers: '', requestPath: '/backup/' };
+  assert.equal(matchResponse([{ type: 'word', words: ['Index of /'] }], 'and', dirListing), true);
+});
