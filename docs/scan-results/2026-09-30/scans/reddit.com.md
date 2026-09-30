@@ -1,7 +1,7 @@
 # reddit.com
 
 - Requested: `https://www.reddit.com`
-- HTTP 200, 5.9s
+- HTTP 200, 6.4s
 - Score 93/100 — grade A
 - 4 findings, 1 above Info
 

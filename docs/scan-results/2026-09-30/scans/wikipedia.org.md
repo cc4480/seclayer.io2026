@@ -1,7 +1,7 @@
 # wikipedia.org
 
 - Requested: `https://www.wikipedia.org`
-- HTTP 200, 3.8s
+- HTTP 200, 4.2s
 - Score 78/100 — grade C
 - 6 findings, 3 above Info
 

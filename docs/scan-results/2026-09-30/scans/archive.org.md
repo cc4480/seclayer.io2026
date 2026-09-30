@@ -1,7 +1,7 @@
 # archive.org
 
 - Requested: `https://archive.org`
-- HTTP 200, 4.2s
+- HTTP 200, 5.3s
 - Score 80/100 — grade B
 - 5 findings, 3 above Info
 

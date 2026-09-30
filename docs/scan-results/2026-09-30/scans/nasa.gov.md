@@ -1,7 +1,7 @@
 # nasa.gov
 
 - Requested: `https://www.nasa.gov`
-- HTTP 200, 13.6s
+- HTTP 200, 13.8s
 - Score 85/100 — grade B
 - 5 findings, 2 above Info
 

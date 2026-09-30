@@ -1,7 +1,7 @@
 # reuters.com
 
 - Requested: `https://www.reuters.com`
-- HTTP 401, 3.5s
+- HTTP 401, 3.3s
 - Score 100/100 — grade A
 - 2 findings, 0 above Info
 

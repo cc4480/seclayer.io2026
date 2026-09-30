@@ -1,7 +1,7 @@
 # apnews.com
 
 - Requested: `https://apnews.com`
-- HTTP 403, 5.7s
+- HTTP 403, 5.0s
 - Score 100/100 — grade A
 - 2 findings, 0 above Info
 

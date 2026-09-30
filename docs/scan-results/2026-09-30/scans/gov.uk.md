@@ -1,7 +1,7 @@
 # gov.uk
 
 - Requested: `https://www.gov.uk`
-- HTTP 200, 22.0s
+- HTTP 200, 23.1s
 - Score 100/100 — grade A
 - 3 findings, 0 above Info
 

@@ -1,7 +1,7 @@
 # letsencrypt.org
 
 - Requested: `https://letsencrypt.org`
-- HTTP 200, 5.9s
+- HTTP 200, 5.7s
 - Score 100/100 — grade A
 - 3 findings, 0 above Info
 

@@ -1,7 +1,7 @@
 # ebay.com
 
 - Requested: `https://www.ebay.com`
-- HTTP 403, 10.7s
+- HTTP 403, 9.9s
 - Score 100/100 — grade A
 - 2 findings, 0 above Info
 

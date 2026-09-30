@@ -1,7 +1,7 @@
 # cloudflare.com
 
 - Requested: `https://www.cloudflare.com`
-- HTTP 200, 10.9s
+- HTTP 200, 11.5s
 - Score 90/100 — grade A
 - 4 findings, 2 above Info
 

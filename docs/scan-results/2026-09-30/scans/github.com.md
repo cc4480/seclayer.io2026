@@ -1,7 +1,7 @@
 # github.com
 
 - Requested: `https://github.com`
-- HTTP 200, 6.9s
+- HTTP 200, 8.2s
 - Score 100/100 — grade A
 - 3 findings, 0 above Info
 

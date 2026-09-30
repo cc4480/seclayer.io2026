@@ -1,7 +1,7 @@
 # bbc.co.uk
 
 - Requested: `https://www.bbc.co.uk`
-- HTTP 200, 3.9s
+- HTTP 200, 4.2s
 - Score 100/100 — grade A
 - 3 findings, 0 above Info
 
@@ -13,7 +13,7 @@
 Informational scan-coverage context — not a detected vulnerability.
 ```
 
-### Application Surface Mapped (10 pages, 38 endpoints)
+### Application Surface Mapped (10 pages, 36 endpoints)
 
 **Info** · high confidence · A05:2021 – Security Misconfiguration · DAST
 

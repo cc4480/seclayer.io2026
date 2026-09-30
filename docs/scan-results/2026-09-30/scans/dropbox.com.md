@@ -1,7 +1,7 @@
 # dropbox.com
 
 - Requested: `https://www.dropbox.com`
-- HTTP 200, 8.4s
+- HTTP 200, 8.6s
 - Score 95/100 — grade A
 - 4 findings, 1 above Info
 

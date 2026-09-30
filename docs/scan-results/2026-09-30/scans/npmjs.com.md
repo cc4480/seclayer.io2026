@@ -1,7 +1,7 @@
 # npmjs.com
 
 - Requested: `https://www.npmjs.com`
-- HTTP 403, 5.0s
+- HTTP 403, 5.4s
 - Score 100/100 — grade A
 - 2 findings, 0 above Info
 

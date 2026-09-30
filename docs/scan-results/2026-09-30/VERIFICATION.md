@@ -73,15 +73,27 @@ critical, high, medium and low findings.
 
 ## Not graded: bot protection blocked the scan (8 sites)
 
-apnews.com, stackoverflow.com, www.amazon.co.uk, www.ebay.com, www.etsy.com, www.npmjs.com, www.nytimes.com, www.reuters.com.
+The report for each of these now states exactly why the scan was judged blocked:
+the HTTP status, the rule that fired and the value it fired on. Each was also
+checked independently with curl, which got the same refusal or challenge.
 
-Each answered a scripted request with a challenge (HTTP 401, 403 or 429, or a
-captcha page on 200/202), checked independently with curl. Nothing on these
-sites was observed, so the engine's **100 / A is not a result**. The engine
-still emits that score (see "What the 2026-09-10 round found" in
-[`../../SCAN-RESULTS.md`](../../SCAN-RESULTS.md)). It is a scoring-semantics
-defect, not a clean bill of health, and these rows must not be read as A grades.
-The same 8-site set is why the 2026-09-10 report excluded blocked sites from its mean.
+| Site | HTTP status | Why it was judged a block (from the report) |
+|---|---|---|
+| apnews.com | 403 | The server answered with HTTP 403 Forbidden and a Cloudflare response header that says the request was challenged or blocked (cf-mitigated response header: challenge). Cloudflare sets that header on the requests it stops. |
+| stackoverflow.com | 403 | The server answered with HTTP 403 Forbidden and a Cloudflare response header that says the request was challenged or blocked (cf-mitigated response header: challenge). Cloudflare sets that header on the requests it stops. |
+| www.amazon.co.uk | 202 | The server answered with HTTP 202 and an AWS WAF response header that says the request was challenged or blocked (x-amzn-waf-action response header: challenge). AWS WAF sets that header on the requests it stops. |
+| www.ebay.com | 403 | The server answered with HTTP 403 Forbidden and only a 1,829-character body titled "Error Page / eBay". No bot-protection vendor was identified. It was judged a block, not the site's page, because a refusal status with a body this small is not something a site serves as its homepage. |
+| www.etsy.com | 403 | The server answered with HTTP 403 Forbidden and a 776-character body containing DataDome's challenge fingerprint (DataDome captcha delivery). That marker appears only on DataDome's challenge or captcha pages. |
+| www.npmjs.com | 403 | The server answered with HTTP 403 Forbidden and a Cloudflare response header that says the request was challenged or blocked (cf-mitigated response header: challenge). Cloudflare sets that header on the requests it stops. |
+| www.nytimes.com | 403 | The server answered with HTTP 403 Forbidden and a 771-character body containing DataDome's challenge fingerprint (DataDome captcha delivery). That marker appears only on DataDome's challenge or captcha pages. |
+| www.reuters.com | 401 | The server answered with HTTP 401 Unauthorized and a 771-character body containing DataDome's challenge fingerprint (DataDome captcha delivery). That marker appears only on DataDome's challenge or captcha pages. |
+
+Nothing on these sites was observed. The engine still computes a numeric score
+near 100 for such a scan, because only info notices survive, but the product
+**does not grade it**: the grade is N/A (`server/scoring.ts`), the gauge shows an
+incomplete state and the PDF says "N/A — scan intercepted". These rows are
+therefore not grades, and no letter should be read from them. (An earlier note in
+[`../../SCAN-RESULTS.md`](../../SCAN-RESULTS.md) describing the 100/A as unfixed predates that change.)
 
 ## Findings that need context (true, but low signal)
 

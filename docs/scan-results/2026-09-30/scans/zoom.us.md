@@ -18,7 +18,7 @@ Observed on https://zoom.us in this response header (cookie value redacted): "Se
 **Medium** · medium confidence · A05:2021 – Security Misconfiguration · IAST
 
 ```
-Observed on https://zoom.us in this response header (cookie value redacted): "Set-Cookie: _zm_mtk_guid=<redacted>; Expires=Fri, 29 Sep 2028 13:27:45 GMT; Max-Age=63072000; Domain=zoom.us; Path=/; Secure". A site may serve different cookie attributes to different clients, so a browser can show otherwise.
+Observed on https://zoom.us in this response header (cookie value redacted): "Set-Cookie: _zm_mtk_guid=<redacted>; Expires=Fri, 29 Sep 2028 15:19:26 GMT; Max-Age=63072000; Domain=zoom.us; Path=/; Secure". A site may serve different cookie attributes to different clients, so a browser can show otherwise.
 ```
 
 ### Cookie "_zm_visitor_guid" is set without the HttpOnly attribute
@@ -26,7 +26,7 @@ Observed on https://zoom.us in this response header (cookie value redacted): "Se
 **Medium** · medium confidence · A05:2021 – Security Misconfiguration · IAST
 
 ```
-Observed on https://zoom.us in this response header (cookie value redacted): "Set-Cookie: _zm_visitor_guid=<redacted>; Expires=Thu, 30 Sep 2027 13:27:45 GMT; Max-Age=31536000; Domain=zoom.us; Path=/; Secure". A site may serve different cookie attributes to different clients, so a browser can show otherwise.
+Observed on https://zoom.us in this response header (cookie value redacted): "Set-Cookie: _zm_visitor_guid=<redacted>; Expires=Thu, 30 Sep 2027 15:19:26 GMT; Max-Age=31536000; Domain=zoom.us; Path=/; Secure". A site may serve different cookie attributes to different clients, so a browser can show otherwise.
 ```
 
 ### Missing Content-Security-Policy (CSP)

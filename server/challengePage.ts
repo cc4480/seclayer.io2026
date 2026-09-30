@@ -21,6 +21,14 @@ export interface ChallengeVerdict {
   vendor: string | null;
   /** What matched, for the evidence line in the report. */
   signal: string | null;
+  /** Which kind of evidence decided it. Absent when nothing matched. */
+  rule?: "header" | "title" | "body" | "bare-status";
+  /** HTTP status the response carried. */
+  status?: number;
+  /** Length of the response body, in characters. */
+  bodyLength?: number;
+  /** The document's <title>, when it has one. */
+  title?: string | null;
 }
 
 const NOT_A_CHALLENGE: ChallengeVerdict = { isChallenge: false, vendor: null, signal: null };
@@ -79,10 +87,20 @@ export function detectChallengePage(
   html: string,
   headers: Record<string, string> = {},
 ): ChallengeVerdict {
+  const hit = (rule: NonNullable<ChallengeVerdict["rule"]>, vendor: string | null, signal: string): ChallengeVerdict => ({
+    isChallenge: true,
+    vendor,
+    signal,
+    rule,
+    status,
+    bodyLength: (html || "").length,
+    title: titleOf(html || ""),
+  });
+
   for (const h of HEADER_SIGNALS) {
     const value = headers[h.header];
     if (value !== undefined && h.re.test(value)) {
-      return { isChallenge: true, vendor: h.vendor, signal: `${h.label}: ${value.slice(0, 60)}` };
+      return hit("header", h.vendor, `${h.label}: ${value.slice(0, 60)}`);
     }
   }
 
@@ -94,7 +112,7 @@ export function detectChallengePage(
   if (title && looksInterstitial) {
     for (const t of TITLE_SIGNALS) {
       if (t.re.test(title)) {
-        return { isChallenge: true, vendor: t.vendor, signal: `interstitial title: "${title.slice(0, 80)}"` };
+        return hit("title", t.vendor, `interstitial title: "${title.slice(0, 80)}"`);
       }
     }
   }
@@ -102,7 +120,7 @@ export function detectChallengePage(
   if (looksInterstitial) {
     for (const b of BODY_SIGNALS) {
       if (b.re.test(html || "")) {
-        return { isChallenge: true, vendor: b.vendor, signal: b.label };
+        return hit("body", b.vendor, b.label);
       }
     }
   }
@@ -112,8 +130,34 @@ export function detectChallengePage(
   // error page is not something a site publishes as its homepage.
   const dense = (html || "").replace(/\s+/g, "").length;
   if ((status === 403 || status === 503 || status === 429) && dense < 2_000) {
-    return { isChallenge: true, vendor: null, signal: `HTTP ${status} with a ${(html || "").length}-byte body` };
+    return hit("bare-status", null, `HTTP ${status} with a ${(html || "").length}-byte body`);
   }
 
   return NOT_A_CHALLENGE;
+}
+
+const STATUS_WORDS: Record<number, string> = { 401: "Unauthorized", 403: "Forbidden", 429: "Too Many Requests", 503: "Service Unavailable" };
+
+/**
+ * A plain-language statement of exactly why a response was judged a block, for
+ * the report. Only states what was observed: the status, the rule that fired
+ * and the value it fired on — so the reader can replay it with one request.
+ */
+export function explainChallenge(v: ChallengeVerdict): string {
+  if (!v.isChallenge) return "";
+  const status = v.status ? `HTTP ${v.status}${STATUS_WORDS[v.status] ? ` ${STATUS_WORDS[v.status]}` : ""}` : "the response";
+  const size = v.bodyLength !== undefined ? `a ${v.bodyLength.toLocaleString("en-US")}-character body` : "a short body";
+  const who = v.vendor ?? "no vendor";
+  switch (v.rule) {
+    case "header":
+      return `The server answered with ${status} and ${/^[aeiou]/i.test(who) ? "an" : "a"} ${who} response header that says the request was challenged or blocked (${v.signal}). ${who} sets that header on the requests it stops.`;
+    case "title":
+      return `The server answered with ${status} and a page whose entire title is ${JSON.stringify(v.title ?? "")}, which is ${who}'s standard interstitial. A site's own page does not carry that title (${v.signal}).`;
+    case "body":
+      return `The server answered with ${status} and ${size} containing ${who}'s challenge fingerprint (${v.signal}). That marker appears only on ${who}'s challenge or captcha pages.`;
+    case "bare-status":
+      return `The server answered with ${status} and only ${size}${v.title ? ` titled ${JSON.stringify(v.title)}` : ""}. No bot-protection vendor was identified. It was judged a block, not the site's page, because a refusal status with a body this small is not something a site serves as its homepage.`;
+    default:
+      return v.signal ?? "";
+  }
 }

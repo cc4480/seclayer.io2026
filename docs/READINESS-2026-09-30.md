@@ -15,7 +15,7 @@ deploys listed at the end.
 - **Not set, by design or pending:** Stripe keys (`FREE_MODE=true`, payments off until QA), `HEALTH_DETAIL_TOKEN`.
 - Sign-in email DNS: SPF (Cloudflare + SES), DKIM (`resend._domainkey`), DMARC `p=quarantine; pct=25`, `send.` MX to SES.
 - nmap 7.93 present; runs unprivileged (TCP connect scan) because Railway strips `CAP_NET_RAW`.
-- **No healthcheck path is configured on the Railway service.** A deploy that boots but is unhealthy would still be promoted. Recommended: set the healthcheck path to `/api/system/health` in the service settings, and verify the setting took effect (see DEPLOY.md, "Railway configuration").
+- **Healthcheck is configured:** path `/api/system/health`, timeout 100 s, restart policy ON_FAILURE, read back through the Railway API. The app's origin lock explicitly exempts that path (`server/originLock.ts`), and there is no HTTPS-redirect or Host check that could fail the internal HTTP probe.
 - Uptime is watched externally (UptimeRobot). GitHub Actions is billing-blocked on the owning account, so CI does not run; Railway still deploys every push.
 
 ## Database
@@ -37,9 +37,9 @@ deploys listed at the end.
 
 ## Known defects and open items
 
-1. **A scan blocked by bot protection still scores 100/A.** 8 of 38 sites in the sweep. Already described in `SCAN-RESULTS.md`; a scoring-semantics decision, not yet made. Until then, blocked sites must not be read as A grades.
+1. **A scan blocked by bot protection has no grade.** The numeric score is still near 100 (only info notices survive), but the product grades it N/A (`server/scoring.ts`; the gauge and PDF show an incomplete state). The report now states exactly why the scan was judged blocked: HTTP status, the rule that fired and the value it fired on. The corpus renderer (`scripts/render-scan-report.mjs`) prints a letter from the raw score, so its blocked rows read A; treat them as not graded.
 2. **Cookie findings are not stable run to run** (geo, A/B and consent cookies come and go), so grades on cookie-heavy sites move by 15–20 points between runs with no change to the site. Most cookie findings concern analytics or visitor-ID cookies.
-3. `HEALTH_DETAIL_TOKEN` unset; Railway healthcheck path unset (above).
+3. `HEALTH_DETAIL_TOKEN` unset.
 4. Stripe not configured (intentional until QA).
 5. GitHub billing block: CI and the external uptime workflow cannot run.
 6. Scans run inside the web process (single instance, roughly 10–30 concurrent scans); the Redis queue in `SCALING.md` is not wired.

@@ -1,7 +1,7 @@
 # digitalocean.com
 
 - Requested: `https://www.digitalocean.com`
-- HTTP 200, 13.0s
+- HTTP 200, 14.1s
 - Score 85/100 — grade B
 - 5 findings, 2 above Info
 

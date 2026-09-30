@@ -1,7 +1,7 @@
 # apple.com
 
 - Requested: `https://www.apple.com`
-- HTTP 200, 8.7s
+- HTTP 200, 7.8s
 - Score 100/100 — grade A
 - 3 findings, 0 above Info
 

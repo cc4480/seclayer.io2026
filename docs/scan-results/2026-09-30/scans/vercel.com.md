@@ -1,7 +1,7 @@
 # vercel.com
 
 - Requested: `https://vercel.com`
-- HTTP 200, 18.9s
+- HTTP 200, 21.2s
 - Score 73/100 — grade C
 - 7 findings, 4 above Info
 
@@ -10,7 +10,7 @@
 **Medium** · medium confidence · A05:2021 – Security Misconfiguration · IAST
 
 ```
-Observed on https://vercel.com in this response header (cookie value redacted): "Set-Cookie: _v-consent=<redacted>; Path=/; Expires=Thu, 30 Sep 2027 13:23:03 GMT; Max-Age=31536000; Domain=.vercel.com; Secure; SameSite=lax". A site may serve different cookie attributes to different clients, so a browser can show otherwise.
+Observed on https://vercel.com in this response header (cookie value redacted): "Set-Cookie: _v-consent=<redacted>; Path=/; Expires=Thu, 30 Sep 2027 15:14:40 GMT; Max-Age=31536000; Domain=.vercel.com; Secure; SameSite=lax". A site may serve different cookie attributes to different clients, so a browser can show otherwise.
 ```
 
 ### Cookie "_v-visitor-id-renewed" is set without the HttpOnly attribute
@@ -18,7 +18,7 @@ Observed on https://vercel.com in this response header (cookie value redacted): 
 **Medium** · medium confidence · A05:2021 – Security Misconfiguration · IAST
 
 ```
-Observed on https://vercel.com in this response header (cookie value redacted): "Set-Cookie: _v-visitor-id-renewed=<redacted>; Path=/; Expires=Thu, 01 Oct 2026 13:23:03 GMT; Max-Age=86400; Domain=.vercel.com; Secure; SameSite=lax". A site may serve different cookie attributes to different clients, so a browser can show otherwise.
+Observed on https://vercel.com in this response header (cookie value redacted): "Set-Cookie: _v-visitor-id-renewed=<redacted>; Path=/; Expires=Thu, 01 Oct 2026 15:14:40 GMT; Max-Age=86400; Domain=.vercel.com; Secure; SameSite=lax". A site may serve different cookie attributes to different clients, so a browser can show otherwise.
 ```
 
 ### Cookie "_v-visitor-id" is set without the HttpOnly attribute
@@ -26,7 +26,7 @@ Observed on https://vercel.com in this response header (cookie value redacted): 
 **Medium** · medium confidence · A05:2021 – Security Misconfiguration · IAST
 
 ```
-Observed on https://vercel.com in this response header (cookie value redacted): "Set-Cookie: _v-visitor-id=<redacted>; Path=/; Expires=Tue, 29 Dec 2026 13:23:03 GMT; Max-Age=7776000; Domain=.vercel.com; Secure; SameSite=lax". A site may serve different cookie attributes to different clients, so a browser can show otherwise.
+Observed on https://vercel.com in this response header (cookie value redacted): "Set-Cookie: _v-visitor-id=<redacted>; Path=/; Expires=Tue, 29 Dec 2026 15:14:40 GMT; Max-Age=7776000; Domain=.vercel.com; Secure; SameSite=lax". A site may serve different cookie attributes to different clients, so a browser can show otherwise.
 ```
 
 ### OpenAPI/Swagger Spec Exposed

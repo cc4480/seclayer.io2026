@@ -1,7 +1,7 @@
 # stripe.com
 
 - Requested: `https://stripe.com`
-- HTTP 200, 9.1s
+- HTTP 200, 8.7s
 - Score 93/100 — grade A
 - 4 findings, 1 above Info
 
@@ -21,7 +21,7 @@ Observed on https://stripe.com in this response header (cookie value redacted): 
 Informational scan-coverage context — not a detected vulnerability.
 ```
 
-### Application Surface Mapped (10 pages, 4 endpoints)
+### Application Surface Mapped (10 pages, 6 endpoints)
 
 **Info** · high confidence · A05:2021 – Security Misconfiguration · DAST
 

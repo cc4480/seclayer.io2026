@@ -1,7 +1,7 @@
 # linkedin.com
 
 - Requested: `https://www.linkedin.com`
-- HTTP 200, 7.0s
+- HTTP 200, 7.1s
 - Score 70/100 — grade C
 - 5 findings, 3 above Info
 

@@ -1,7 +1,7 @@
 # paypal.com
 
 - Requested: `https://www.paypal.com`
-- HTTP 200, 23.4s
+- HTTP 200, 17.1s
 - Score 93/100 — grade A
 - 3 findings, 1 above Info
 
@@ -10,7 +10,7 @@
 **Medium** · medium confidence · A05:2021 – Security Misconfiguration · IAST
 
 ```
-Observed on https://www.paypal.com in this response header (cookie value redacted): "Set-Cookie: ts_c=<redacted>; Path=/; Domain=paypal.com; Expires=Sat, 29 Sep 2029 13:26:50 GMT; Secure". A site may serve different cookie attributes to different clients, so a browser can show otherwise.
+Observed on https://www.paypal.com in this response header (cookie value redacted): "Set-Cookie: ts_c=<redacted>; Path=/; Domain=paypal.com; Expires=Sat, 29 Sep 2029 15:18:35 GMT; Secure". A site may serve different cookie attributes to different clients, so a browser can show otherwise.
 ```
 
 ### Active Exploit Probing Skipped (Unverified Target)

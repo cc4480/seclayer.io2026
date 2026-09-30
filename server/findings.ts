@@ -17,6 +17,7 @@ import { buildAgentPrompt, buildImpactFallback } from "./agentPrompt.js";
 import { buildObservationEvidence } from "./evidence.js";
 import { SCANNER_USER_AGENT } from "./config.js";
 import { classifyTls } from "./tlsProbe.js";
+import { explainChallenge } from "./challengePage.js";
 import crypto from "crypto";
 
 // Every finding carries a random id; red-team/API findings namespace theirs.
@@ -175,7 +176,7 @@ function interceptedFinding(diag: DiagnosticResult): Finding {
     id: fid(),
     title: "Scan was intercepted by a bot-protection challenge",
     description:
-      `The request for this page was answered by ${vendor ? `${vendor}'s` : "an edge"} bot-protection layer rather than by the site itself, so what was analysed is the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather than this site, so those findings have been withheld rather than reported against you. THIS IS NOT A CLEAN RESULT: it is an incomplete one, and the score reflects only what could still be observed.${diag.challenge?.signal ? ` Detected by: ${diag.challenge.signal}.` : ""}`,
+      `The request for this page was answered by ${vendor ? `${vendor}'s` : "an edge"} bot-protection layer rather than by the site itself.${diag.challenge ? ` WHY IT WAS JUDGED A BLOCK: ${explainChallenge(diag.challenge)}` : ""} What was analysed is therefore the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather than this site, so those findings have been withheld rather than reported against you. THIS IS NOT A CLEAN RESULT: it is an incomplete one, and the score reflects only what could still be observed.`,
     severity: "info",
     confidence: "high",
     fix: "Allow the scanner through the bot-protection rules for the duration of a scan — by source IP, or by User-Agent — then scan again. Verifying domain ownership also lets the scan authenticate itself.",

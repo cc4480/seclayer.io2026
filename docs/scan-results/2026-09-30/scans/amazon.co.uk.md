@@ -1,7 +1,7 @@
 # amazon.co.uk
 
 - Requested: `https://www.amazon.co.uk`
-- HTTP 202, 8.2s
+- HTTP 202, 7.9s
 - Score 100/100 — grade A
 - 2 findings, 0 above Info
 

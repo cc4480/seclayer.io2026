@@ -79,6 +79,7 @@ Across the 30 sites whose own pages were seen.
 | Application Surface Mapped (10 pages, 9 endpoints) | Info | 2/30 | A05:2021 – Security Misconfiguration |
 | Application Surface Mapped (10 pages, 0 endpoints) | Info | 2/30 | A05:2021 – Security Misconfiguration |
 | Application Surface Mapped (10 pages, 1 endpoints) | Info | 2/30 | A05:2021 – Security Misconfiguration |
+| Application Surface Mapped (10 pages, 6 endpoints) | Info | 2/30 | A05:2021 – Security Misconfiguration |
 | Application Surface Mapped (1 pages, 1 endpoints) | Info | 2/30 | A05:2021 – Security Misconfiguration |
 | Missing Strict-Transport-Security (HSTS) Policy | Medium | 1/30 | A02:2021 – Cryptographic Failures |
 | Cookie "_fs_ch_st_FSBmUei20MqUiJb9" is set without the Secure attribute over HTTPS | Medium | 1/30 | A05:2021 – Security Misconfiguration |
@@ -114,17 +115,15 @@ Across the 30 sites whose own pages were seen.
 | Exposed JavaScript source maps (3 files) | Low | 1/30 | A05:2021 – Security Misconfiguration |
 | Exposed JavaScript source maps (6 files) | Low | 1/30 | A05:2021 – Security Misconfiguration |
 | Content-Security-Policy is report-only (not enforced) | Low | 1/30 | A05:2021 – Security Misconfiguration |
-| Application Surface Mapped (10 pages, 38 endpoints) | Info | 1/30 | A05:2021 – Security Misconfiguration |
+| Application Surface Mapped (10 pages, 36 endpoints) | Info | 1/30 | A05:2021 – Security Misconfiguration |
 | Application Surface Mapped (10 pages, 46 endpoints) | Info | 1/30 | A05:2021 – Security Misconfiguration |
-| Application Surface Mapped (8 pages, 130 endpoints) | Info | 1/30 | A05:2021 – Security Misconfiguration |
+| Application Surface Mapped (9 pages, 131 endpoints) | Info | 1/30 | A05:2021 – Security Misconfiguration |
 | Application Surface Mapped (10 pages, 245 endpoints) | Info | 1/30 | A05:2021 – Security Misconfiguration |
 | Application Surface Mapped (4 pages, 37 endpoints) | Info | 1/30 | A05:2021 – Security Misconfiguration |
 | Application Surface Mapped (10 pages, 11 endpoints) | Info | 1/30 | A05:2021 – Security Misconfiguration |
 | Application Surface Mapped (10 pages, 12 endpoints) | Info | 1/30 | A05:2021 – Security Misconfiguration |
-| Application Surface Mapped (10 pages, 6 endpoints) | Info | 1/30 | A05:2021 – Security Misconfiguration |
 | Application Surface Mapped (10 pages, 85 endpoints) | Info | 1/30 | A05:2021 – Security Misconfiguration |
 | Application Surface Mapped (10 pages, 633 endpoints) | Info | 1/30 | A05:2021 – Security Misconfiguration |
-| Application Surface Mapped (10 pages, 23 endpoints) | Info | 1/30 | A05:2021 – Security Misconfiguration |
-| Application Surface Mapped (10 pages, 4 endpoints) | Info | 1/30 | A05:2021 – Security Misconfiguration |
+| Application Surface Mapped (10 pages, 28 endpoints) | Info | 1/30 | A05:2021 – Security Misconfiguration |
 | Application Surface Mapped (10 pages, 5 endpoints) | Info | 1/30 | A05:2021 – Security Misconfiguration |
 

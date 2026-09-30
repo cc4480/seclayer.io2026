@@ -11,8 +11,10 @@ grade each produced.
 > 30 sites graded (A 14 · B 5 · C 6 · D 5 · F 0), 67 actionable findings, all
 > confirmed true, after one false positive was found and fixed (reddit "Swagger
 > UI Exposed"). **8 sites were blocked by bot protection and are not graded**;
-> the engine still scores those 100/A, which is not a result. The sections below
-> describe the earlier rounds and are kept as history.
+> the product shows N/A for those, and each report states exactly why the scan
+> was judged blocked. The sections below describe the earlier rounds and are
+> kept as history; the "a scan that was blocked scores 100" defect described in
+> them was fixed on 2026-09-11 (`9379dd8`).
 
 **68 runs, 38 hosts, passive.** Two rounds, both scanned independently of
 SecScan — the two products share targets, not code.

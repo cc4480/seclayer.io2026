@@ -1,11 +1,11 @@
 {
- "scannedAt": "2026-09-30T13:27:48.345Z",
+ "scannedAt": "2026-09-30T15:19:28.675Z",
  "results": [
   {
    "url": "https://apnews.com",
    "finalUrl": "https://apnews.com",
    "responseStatus": 403,
-   "elapsedMs": 5727,
+   "elapsedMs": 5000,
    "score": 100,
    "findings": [
     {
@@ -16,7 +16,7 @@
      "confidence": "high",
      "endpoint": null,
      "verification": "Informational scan-coverage context — not a detected vulnerability.",
-     "description": "The request for this page was answered by Cloudflare's bot-protection layer rather than by the site itself, so what was analysed is the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather than this site, so those findings have been withheld rather than reported against you. THIS IS NOT A CLEAN RESULT: it is an incomplete one, and the score reflects only what could still be observed. Detected by: cf-mitigated response header: challenge."
+     "description": "The request for this page was answered by Cloudflare's bot-protection layer rather than by the site itself. WHY IT WAS JUDGED A BLOCK: The server answered with HTTP 403 Forbidden and a Cloudflare response header that says the request was challenged or blocked (cf-mitigated response header: challenge). Cloudflare sets that header on the requests it stops. What was analysed is therefore the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather tha"
     },
     {
      "title": "Active Exploit Probing Skipped (Unverified Target)",
@@ -34,7 +34,7 @@
    "url": "https://archive.org",
    "finalUrl": "https://archive.org",
    "responseStatus": 200,
-   "elapsedMs": 4243,
+   "elapsedMs": 5335,
    "score": 80,
    "findings": [
     {
@@ -93,7 +93,7 @@
    "url": "https://european-union.europa.eu",
    "finalUrl": "https://european-union.europa.eu",
    "responseStatus": 200,
-   "elapsedMs": 11132,
+   "elapsedMs": 13598,
    "score": 93,
    "findings": [
     {
@@ -114,7 +114,7 @@
      "confidence": "high",
      "endpoint": null,
      "verification": "Informational scan-coverage context — not a detected vulnerability.",
-     "description": "The crawler mapped 10 same-origin page(s) and discovered 9 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /index_bg?keys&form_build_id&form_id, /index_es?keys&form_build_id&form_id, /index_cs?keys&form_build_id&form_id, /index_da?keys&form_build_id&form_id, /index_et?keys&form_build_id&form_id, /index_de?keys&form_build_id&form_id, /index_en?keys&form_build_id&form_id, /index_el?keys&form_build_id&form_id."
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 9 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /index_es?keys&form_build_id&form_id, /index_bg?keys&form_build_id&form_id, /index_cs?keys&form_build_id&form_id, /index_da?keys&form_build_id&form_id, /index_et?keys&form_build_id&form_id, /index_de?keys&form_build_id&form_id, /index_en?keys&form_build_id&form_id, /index_el?keys&form_build_id&form_id."
     },
     {
      "title": "Active Exploit Probing Skipped (Unverified Target)",
@@ -132,7 +132,7 @@
    "url": "https://github.com",
    "finalUrl": "https://github.com",
    "responseStatus": 200,
-   "elapsedMs": 6883,
+   "elapsedMs": 8191,
    "score": 100,
    "findings": [
     {
@@ -143,7 +143,7 @@
      "confidence": "high",
      "endpoint": null,
      "verification": "Informational scan-coverage context — not a detected vulnerability.",
-     "description": "The crawler mapped 10 same-origin page(s) and discovered 46 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /signup?source&user_email, /resources/articles?topic, /signup?ref_cta&amp;ref_loc&amp;ref_page&amp;source, /customer-stories?type, /session?authenticity_token&add_account&login&password&webauthn-conditional&javascript-support&webauthn-support&webauthn-iuvpaa-support&return_to&allow_signup&client_id&integration&required_field_03f9&timestamp&timestamp_secret&commit, /signup?source, /login?return_to, /features/copilot/plans?ref_cta&amp;ref_loc&amp;ref_page&amp;cft&"
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 46 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /signup?source&user_email, /resources/articles?topic, /signup?ref_cta&amp;ref_loc&amp;ref_page&amp;source, /customer-stories?type, /session?authenticity_token&add_account&login&password&webauthn-conditional&javascript-support&webauthn-support&webauthn-iuvpaa-support&return_to&allow_signup&client_id&integration&required_field_8a2d&timestamp&timestamp_secret&commit, /signup?source, /login?return_to, /features/copilot/plans?ref_cta&amp;ref_loc&amp;ref_page&amp;cft&"
     },
     {
      "title": "Active Exploit Probing Skipped (Unverified Target)",
@@ -171,7 +171,7 @@
    "url": "https://gitlab.com",
    "finalUrl": "https://gitlab.com",
    "responseStatus": 200,
-   "elapsedMs": 13196,
+   "elapsedMs": 12500,
    "score": 78,
    "findings": [
     {
@@ -230,7 +230,7 @@
    "url": "https://google.com",
    "finalUrl": "https://google.com",
    "responseStatus": 200,
-   "elapsedMs": 10400,
+   "elapsedMs": 7889,
    "score": 80,
    "findings": [
     {
@@ -250,7 +250,7 @@
      "owasp": "A05:2021 – Security Misconfiguration",
      "confidence": "medium",
      "endpoint": null,
-     "verification": "Observed on https://google.com in this response header (cookie value redacted): \"Set-Cookie: __Secure-STRP=<redacted>; expires=Wed, 30-Sep-2026 13:27:26 GMT; path=/; domain=.google.com; Secure; SameSite=strict\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "verification": "Observed on https://google.com in this response header (cookie value redacted): \"Set-Cookie: __Secure-STRP=<redacted>; expires=Wed, 30-Sep-2026 15:19:08 GMT; path=/; domain=.google.com; Secure; SameSite=strict\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
      "description": "Cookie \"__Secure-STRP\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
     },
     {
@@ -264,14 +264,14 @@
      "description": "A Content-Security-Policy is present but sent as Content-Security-Policy-Report-Only. In that mode the browser reports each violation and still executes the offending script, so the policy provides no protection against cross-site scripting — it only shows what an enforcing policy would have blocked. This is the correct way to trial a policy, and is a problem only if it was meant to be enforcing."
     },
     {
-     "title": "Application Surface Mapped (8 pages, 130 endpoints)",
+     "title": "Application Surface Mapped (9 pages, 131 endpoints)",
      "severity": "info",
      "category": "DAST",
      "owasp": "A05:2021 – Security Misconfiguration",
      "confidence": "high",
      "endpoint": null,
      "verification": "Informational scan-coverage context — not a detected vulnerability.",
-     "description": "The crawler mapped 8 same-origin page(s) and discovered 130 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /search?hl&source&biw&bih&q&btnG&btnI&iflsig&gbv, /advanced_search?hl&amp;authuser, /search?hl&as_q&as_epq&as_oq&as_eq&as_nlo&as_nhi&lr&cr&as_qdr&as_sitesearch&as_occt&as_filetype&as_rights&tbs, /webhp?tab, /preferences?hl, /url?q&amp;opi&amp;sa&amp;ved&amp;usg, /websearch/search?q&from_promoted_search, /url?hl."
+     "description": "The crawler mapped 9 same-origin page(s) and discovered 131 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /search?hl&source&biw&bih&q&btnG&btnI&iflsig&gbv, /advanced_search?hl&amp;authuser, /search?hl&as_q&as_epq&as_oq&as_eq&as_nlo&as_nhi&lr&cr&as_qdr&as_sitesearch&as_occt&as_filetype&as_rights&tbs, /webhp?tab, /preferences?hl, /url?q&amp;opi&amp;sa&amp;ved&amp;usg, /accessibility?utm_source&amp;utm_medium&amp;utm_campaign, /websearch/search?q&from_promoted_search."
     },
     {
      "title": "Active Exploit Probing Skipped (Unverified Target)",
@@ -299,7 +299,7 @@
    "url": "https://letsencrypt.org",
    "finalUrl": "https://letsencrypt.org",
    "responseStatus": 200,
-   "elapsedMs": 5903,
+   "elapsedMs": 5675,
    "score": 100,
    "findings": [
     {
@@ -338,7 +338,7 @@
    "url": "https://slack.com",
    "finalUrl": "https://slack.com",
    "responseStatus": 200,
-   "elapsedMs": 7054,
+   "elapsedMs": 5721,
    "score": 63,
    "findings": [
     {
@@ -368,7 +368,7 @@
      "owasp": "A05:2021 – Security Misconfiguration",
      "confidence": "medium",
      "endpoint": null,
-     "verification": "Observed on https://slack.com in this response header (cookie value redacted): \"Set-Cookie: utm=<redacted>; expires=Wed, 14-Oct-2026 13:22:42 GMT; Max-Age=1209600; path=/; domain=.slack.com; secure; SameSite=None\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "verification": "Observed on https://slack.com in this response header (cookie value redacted): \"Set-Cookie: utm=<redacted>; expires=Wed, 14-Oct-2026 15:14:21 GMT; Max-Age=1209600; path=/; domain=.slack.com; secure; SameSite=None\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
      "description": "Cookie \"utm\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
     },
     {
@@ -378,7 +378,7 @@
      "owasp": "A05:2021 – Security Misconfiguration",
      "confidence": "medium",
      "endpoint": null,
-     "verification": "Observed on https://slack.com in this response header (cookie value redacted): \"Set-Cookie: b=<redacted>; expires=Tue, 30-Sep-2036 13:22:42 GMT; Max-Age=315619200; path=/; domain=.slack.com; secure; SameSite=None\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "verification": "Observed on https://slack.com in this response header (cookie value redacted): \"Set-Cookie: b=<redacted>; expires=Tue, 30-Sep-2036 15:14:21 GMT; Max-Age=315619200; path=/; domain=.slack.com; secure; SameSite=None\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
      "description": "Cookie \"b\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
     },
     {
@@ -388,18 +388,18 @@
      "owasp": "A05:2021 – Security Misconfiguration",
      "confidence": "medium",
      "endpoint": null,
-     "verification": "Observed on https://slack.com in this response header (cookie value redacted): \"Set-Cookie: x=<redacted>; expires=Wed, 30-Sep-2026 13:37:42 GMT; Max-Age=900; path=/; domain=.slack.com; secure; SameSite=None\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "verification": "Observed on https://slack.com in this response header (cookie value redacted): \"Set-Cookie: x=<redacted>; expires=Wed, 30-Sep-2026 15:29:21 GMT; Max-Age=900; path=/; domain=.slack.com; secure; SameSite=None\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
      "description": "Cookie \"x\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
     },
     {
-     "title": "Application Surface Mapped (10 pages, 23 endpoints)",
+     "title": "Application Surface Mapped (10 pages, 28 endpoints)",
      "severity": "info",
      "category": "DAST",
      "owasp": "A05:2021 – Security Misconfiguration",
      "confidence": "high",
      "endpoint": null,
      "verification": "Informational scan-coverage context — not a detected vulnerability.",
-     "description": "The crawler mapped 10 same-origin page(s) and discovered 23 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /get-started?entry_point, /mweb-signin-start?dest, /contact-sales?id, /get-started?id&amp;entry_point, /mweb-signin-start?id&amp;dest, /blog/news/salesforce-channels-new-innovations-from-slack?from, /blog/productivity/stay-informed-aligned-slack?from, /blog/collaboration/slack-essentials-organize-your-work-and-conversations?from."
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 28 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /get-started?entry_point, /mweb-signin-start?dest, /contact-sales?id, /mweb-signin-start?id&amp;dest, /get-started?id&amp;entry_point, /blog/news/salesforce-channels-new-innovations-from-slack?from, /blog/productivity/stay-informed-aligned-slack?from, /blog/collaboration/slack-essentials-organize-your-work-and-conversations?from."
     },
     {
      "title": "Active Exploit Probing Skipped (Unverified Target)",
@@ -427,7 +427,7 @@
    "url": "https://stackoverflow.com",
    "finalUrl": "https://stackoverflow.com",
    "responseStatus": 403,
-   "elapsedMs": 4500,
+   "elapsedMs": 4487,
    "score": 100,
    "findings": [
     {
@@ -438,7 +438,7 @@
      "confidence": "high",
      "endpoint": null,
      "verification": "Informational scan-coverage context — not a detected vulnerability.",
-     "description": "The request for this page was answered by Cloudflare's bot-protection layer rather than by the site itself, so what was analysed is the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather than this site, so those findings have been withheld rather than reported against you. THIS IS NOT A CLEAN RESULT: it is an incomplete one, and the score reflects only what could still be observed. Detected by: cf-mitigated response header: challenge."
+     "description": "The request for this page was answered by Cloudflare's bot-protection layer rather than by the site itself. WHY IT WAS JUDGED A BLOCK: The server answered with HTTP 403 Forbidden and a Cloudflare response header that says the request was challenged or blocked (cf-mitigated response header: challenge). Cloudflare sets that header on the requests it stops. What was analysed is therefore the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather tha"
     },
     {
      "title": "Active Exploit Probing Skipped (Unverified Target)",
@@ -456,7 +456,7 @@
    "url": "https://stripe.com",
    "finalUrl": "https://stripe.com",
    "responseStatus": 200,
-   "elapsedMs": 9140,
+   "elapsedMs": 8719,
    "score": 93,
    "findings": [
     {
@@ -470,14 +470,14 @@
      "description": "Cookie \"cid\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
     },
     {
-     "title": "Application Surface Mapped (10 pages, 4 endpoints)",
+     "title": "Application Surface Mapped (10 pages, 6 endpoints)",
      "severity": "info",
      "category": "DAST",
      "owasp": "A05:2021 – Security Misconfiguration",
      "confidence": "high",
      "endpoint": null,
      "verification": "Informational scan-coverage context — not a detected vulnerability.",
-     "description": "The crawler mapped 10 same-origin page(s) and discovered 4 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /sessions/2026?utm_medium&amp;utm_source&amp;utm_campaign&amp;utm_content&amp;utm_term, /lp/vertical-saas-benchmark-2025?utm_medium&amp;utm_source&amp;utm_campaign&amp;utm_content&amp;utm_term, /sessions/2026?utm_medium&utm_source&utm_campaign&utm_content&utm_term, /contact/sales?email."
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 6 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /?query, /sessions/2026?utm_medium&amp;utm_source&amp;utm_campaign&amp;utm_content&amp;utm_term, /lp/vertical-saas-benchmark-2025?utm_medium&amp;utm_source&amp;utm_campaign&amp;utm_content&amp;utm_term, /sessions/2026?utm_medium&utm_source&utm_campaign&utm_content&utm_term, /personalize?query, /contact/sales?email."
     },
     {
      "title": "Active Exploit Probing Skipped (Unverified Target)",
@@ -505,7 +505,7 @@
    "url": "https://vercel.com",
    "finalUrl": "https://vercel.com",
    "responseStatus": 200,
-   "elapsedMs": 18886,
+   "elapsedMs": 21241,
    "score": 73,
    "findings": [
     {
@@ -515,7 +515,7 @@
      "owasp": "A05:2021 – Security Misconfiguration",
      "confidence": "medium",
      "endpoint": null,
-     "verification": "Observed on https://vercel.com in this response header (cookie value redacted): \"Set-Cookie: _v-consent=<redacted>; Path=/; Expires=Thu, 30 Sep 2027 13:23:03 GMT; Max-Age=31536000; Domain=.vercel.com; Secure; SameSite=lax\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "verification": "Observed on https://vercel.com in this response header (cookie value redacted): \"Set-Cookie: _v-consent=<redacted>; Path=/; Expires=Thu, 30 Sep 2027 15:14:40 GMT; Max-Age=31536000; Domain=.vercel.com; Secure; SameSite=lax\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
      "description": "Cookie \"_v-consent\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
     },
     {
@@ -525,7 +525,7 @@
      "owasp": "A05:2021 – Security Misconfiguration",
      "confidence": "medium",
      "endpoint": null,
-     "verification": "Observed on https://vercel.com in this response header (cookie value redacted): \"Set-Cookie: _v-visitor-id=<redacted>; Path=/; Expires=Tue, 29 Dec 2026 13:23:03 GMT; Max-Age=7776000; Domain=.vercel.com; Secure; SameSite=lax\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "verification": "Observed on https://vercel.com in this response header (cookie value redacted): \"Set-Cookie: _v-visitor-id=<redacted>; Path=/; Expires=Tue, 29 Dec 2026 15:14:40 GMT; Max-Age=7776000; Domain=.vercel.com; Secure; SameSite=lax\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
      "description": "Cookie \"_v-visitor-id\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
     },
     {
@@ -535,7 +535,7 @@
      "owasp": "A05:2021 – Security Misconfiguration",
      "confidence": "medium",
      "endpoint": null,
-     "verification": "Observed on https://vercel.com in this response header (cookie value redacted): \"Set-Cookie: _v-visitor-id-renewed=<redacted>; Path=/; Expires=Thu, 01 Oct 2026 13:23:03 GMT; Max-Age=86400; Domain=.vercel.com; Secure; SameSite=lax\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "verification": "Observed on https://vercel.com in this response header (cookie value redacted): \"Set-Cookie: _v-visitor-id-renewed=<redacted>; Path=/; Expires=Thu, 01 Oct 2026 15:14:40 GMT; Max-Age=86400; Domain=.vercel.com; Secure; SameSite=lax\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
      "description": "Cookie \"_v-visitor-id-renewed\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
     },
     {
@@ -584,7 +584,7 @@
    "url": "https://www.amazon.co.uk",
    "finalUrl": "https://www.amazon.co.uk",
    "responseStatus": 202,
-   "elapsedMs": 8173,
+   "elapsedMs": 7944,
    "score": 100,
    "findings": [
     {
@@ -595,7 +595,7 @@
      "confidence": "high",
      "endpoint": null,
      "verification": "Informational scan-coverage context — not a detected vulnerability.",
-     "description": "The request for this page was answered by AWS WAF's bot-protection layer rather than by the site itself, so what was analysed is the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather than this site, so those findings have been withheld rather than reported against you. THIS IS NOT A CLEAN RESULT: it is an incomplete one, and the score reflects only what could still be observed. Detected by: x-amzn-waf-action response header: challenge."
+     "description": "The request for this page was answered by AWS WAF's bot-protection layer rather than by the site itself. WHY IT WAS JUDGED A BLOCK: The server answered with HTTP 202 and an AWS WAF response header that says the request was challenged or blocked (x-amzn-waf-action response header: challenge). AWS WAF sets that header on the requests it stops. What was analysed is therefore the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather than this site, "
     },
     {
      "title": "Active Exploit Probing Skipped (Unverified Target)",
@@ -613,7 +613,7 @@
    "url": "https://www.apple.com",
    "finalUrl": "https://www.apple.com",
    "responseStatus": 200,
-   "elapsedMs": 8726,
+   "elapsedMs": 7808,
    "score": 100,
    "findings": [
     {
@@ -652,18 +652,18 @@
    "url": "https://www.bbc.co.uk",
    "finalUrl": "https://www.bbc.co.uk",
    "responseStatus": 200,
-   "elapsedMs": 3867,
+   "elapsedMs": 4196,
    "score": 100,
    "findings": [
     {
-     "title": "Application Surface Mapped (10 pages, 38 endpoints)",
+     "title": "Application Surface Mapped (10 pages, 36 endpoints)",
      "severity": "info",
      "category": "DAST",
      "owasp": "A05:2021 – Security Misconfiguration",
      "confidence": "high",
      "endpoint": null,
      "verification": "Informational scan-coverage context — not a detected vulnerability.",
-     "description": "The crawler mapped 10 same-origin page(s) and discovered 38 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /iplayer/episodes/m002csng/watch/p0p9m2pj?at_mid&amp;at_campaign&amp;at_medium&amp;at_campaign_type&amp;at_nation&amp;at_audience_id&amp;at_product&amp;at_brand&amp;at_ptr_name&amp;at_ptr_type&amp;at_format&amp;at_objective&amp;at_link_title&amp;at_bbc_team, /iplayer/episode/m002qkp3?at_mid&amp;at_campaign&amp;at_medium&amp;at_campaign_type&amp;at_nation&amp;at_audience_id&amp;at_product&amp;at_brand&amp;at_ptr_name&amp;at_ptr_type&amp;at_format&amp;at_objective"
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 36 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /iplayer/episodes/m002csng/watch/p0p9m2pj?at_mid&amp;at_campaign&amp;at_medium&amp;at_campaign_type&amp;at_nation&amp;at_audience_id&amp;at_product&amp;at_brand&amp;at_ptr_name&amp;at_ptr_type&amp;at_format&amp;at_objective&amp;at_link_title&amp;at_bbc_team, /iplayer/episode/m002qkp3?at_mid&amp;at_campaign&amp;at_medium&amp;at_campaign_type&amp;at_nation&amp;at_audience_id&amp;at_product&amp;at_brand&amp;at_ptr_name&amp;at_ptr_type&amp;at_format&amp;at_objective"
     },
     {
      "title": "Active Exploit Probing Skipped (Unverified Target)",
@@ -691,7 +691,7 @@
    "url": "https://www.cloudflare.com",
    "finalUrl": "https://www.cloudflare.com",
    "responseStatus": 200,
-   "elapsedMs": 10870,
+   "elapsedMs": 11531,
    "score": 90,
    "findings": [
     {
@@ -702,7 +702,7 @@
      "confidence": "high",
      "endpoint": null,
      "verification": "Confirmed by fetching the path and matching the file's signature in the response body — not a status code alone.",
-     "description": "3 JavaScript source maps are publicly served (/_connect/page.V2R8AmkL.js.map, /_connect/Globe.astro_astro_type_script_index_0_lang.BWSC6q3J.js.map, /_connect/StripeMorphHero.astro_astro_type_script_index_0_lang.CKYLECMN.js.map). Source maps reconstruct the ORIGINAL, un-minified source of each bundle — including comments, internal structure, file/route names, and logic the minified bundle obscured — which hands a reverse engineer your real code with no effort."
+     "description": "3 JavaScript source maps are publicly served (/_connect/page.V2R8AmkL.js.map, /_connect/Globe.astro_astro_type_script_index_0_lang.DYBZNF8K.js.map, /_connect/StripeMorphHero.astro_astro_type_script_index_0_lang.B8E0b68f.js.map). Source maps reconstruct the ORIGINAL, un-minified source of each bundle — including comments, internal structure, file/route names, and logic the minified bundle obscured — which hands a reverse engineer your real code with no effort."
     },
     {
      "title": "OpenAPI/Swagger Spec Exposed",
@@ -740,7 +740,7 @@
    "url": "https://www.digitalocean.com",
    "finalUrl": "https://www.digitalocean.com",
    "responseStatus": 200,
-   "elapsedMs": 13049,
+   "elapsedMs": 14141,
    "score": 85,
    "findings": [
     {
@@ -799,7 +799,7 @@
    "url": "https://www.dropbox.com",
    "finalUrl": "https://www.dropbox.com",
    "responseStatus": 200,
-   "elapsedMs": 8369,
+   "elapsedMs": 8581,
    "score": 95,
    "findings": [
     {
@@ -848,7 +848,7 @@
    "url": "https://www.ebay.com",
    "finalUrl": "https://www.ebay.com",
    "responseStatus": 403,
-   "elapsedMs": 10748,
+   "elapsedMs": 9928,
    "score": 100,
    "findings": [
     {
@@ -859,7 +859,7 @@
      "confidence": "high",
      "endpoint": null,
      "verification": "Informational scan-coverage context — not a detected vulnerability.",
-     "description": "The request for this page was answered by an edge bot-protection layer rather than by the site itself, so what was analysed is the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather than this site, so those findings have been withheld rather than reported against you. THIS IS NOT A CLEAN RESULT: it is an incomplete one, and the score reflects only what could still be observed. Detected by: HTTP 403 with a 1829-byte body."
+     "description": "The request for this page was answered by an edge bot-protection layer rather than by the site itself. WHY IT WAS JUDGED A BLOCK: The server answered with HTTP 403 Forbidden and only a 1,829-character body titled \"Error Page | eBay\". No bot-protection vendor was identified. It was judged a block, not the site's page, because a refusal status with a body this small is not something a site serves as its homepage. What was analysed is therefore the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed"
     },
     {
      "title": "Active Exploit Probing Skipped (Unverified Target)",
@@ -877,7 +877,7 @@
    "url": "https://www.etsy.com",
    "finalUrl": "https://www.etsy.com",
    "responseStatus": 403,
-   "elapsedMs": 4823,
+   "elapsedMs": 4737,
    "score": 100,
    "findings": [
     {
@@ -888,7 +888,7 @@
      "confidence": "high",
      "endpoint": null,
      "verification": "Informational scan-coverage context — not a detected vulnerability.",
-     "description": "The request for this page was answered by DataDome's bot-protection layer rather than by the site itself, so what was analysed is the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather than this site, so those findings have been withheld rather than reported against you. THIS IS NOT A CLEAN RESULT: it is an incomplete one, and the score reflects only what could still be observed. Detected by: DataDome captcha delivery."
+     "description": "The request for this page was answered by DataDome's bot-protection layer rather than by the site itself. WHY IT WAS JUDGED A BLOCK: The server answered with HTTP 403 Forbidden and a 776-character body containing DataDome's challenge fingerprint (DataDome captcha delivery). That marker appears only on DataDome's challenge or captcha pages. What was analysed is therefore the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather than this site, so"
     },
     {
      "title": "Active Exploit Probing Skipped (Unverified Target)",
@@ -906,7 +906,7 @@
    "url": "https://www.fastly.com",
    "finalUrl": "https://www.fastly.com",
    "responseStatus": 200,
-   "elapsedMs": 11229,
+   "elapsedMs": 14529,
    "score": 68,
    "findings": [
     {
@@ -995,7 +995,7 @@
    "url": "https://www.figma.com",
    "finalUrl": "https://www.figma.com",
    "responseStatus": 200,
-   "elapsedMs": 13560,
+   "elapsedMs": 13102,
    "score": 100,
    "findings": [
     {
@@ -1024,7 +1024,7 @@
    "url": "https://www.gov.uk",
    "finalUrl": "https://www.gov.uk",
    "responseStatus": 200,
-   "elapsedMs": 21952,
+   "elapsedMs": 23133,
    "score": 100,
    "findings": [
     {
@@ -1063,7 +1063,7 @@
    "url": "https://www.linkedin.com",
    "finalUrl": "https://www.linkedin.com",
    "responseStatus": 200,
-   "elapsedMs": 7023,
+   "elapsedMs": 7142,
    "score": 70,
    "findings": [
     {
@@ -1122,7 +1122,7 @@
    "url": "https://www.mapbox.com",
    "finalUrl": "https://www.mapbox.com",
    "responseStatus": 200,
-   "elapsedMs": 8906,
+   "elapsedMs": 11807,
    "score": 100,
    "findings": [
     {
@@ -1151,7 +1151,7 @@
    "url": "https://www.microsoft.com",
    "finalUrl": "https://www.microsoft.com",
    "responseStatus": 200,
-   "elapsedMs": 23030,
+   "elapsedMs": 22328,
    "score": 60,
    "findings": [
     {
@@ -1191,7 +1191,7 @@
      "owasp": "A05:2021 – Security Misconfiguration",
      "confidence": "medium",
      "endpoint": null,
-     "verification": "Observed on https://www.microsoft.com in this response header (cookie value redacted): \"Set-Cookie: CAS_PROGRAM=<redacted>; expires=Wed, 30-Sep-2026 13:25:41 GMT; path=/; secure; SameSite=None\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "verification": "Observed on https://www.microsoft.com in this response header (cookie value redacted): \"Set-Cookie: CAS_PROGRAM=<redacted>; expires=Wed, 30-Sep-2026 15:17:29 GMT; path=/; secure; SameSite=None\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
      "description": "Cookie \"CAS_PROGRAM\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
     },
     {
@@ -1201,7 +1201,7 @@
      "owasp": "A05:2021 – Security Misconfiguration",
      "confidence": "medium",
      "endpoint": null,
-     "verification": "Observed on https://www.microsoft.com in this response header (cookie value redacted): \"Set-Cookie: bStore=<redacted>; expires=Wed, 30-Sep-2026 13:25:48 GMT\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "verification": "Observed on https://www.microsoft.com in this response header (cookie value redacted): \"Set-Cookie: bStore=<redacted>; expires=Wed, 30-Sep-2026 15:17:37 GMT\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
      "description": "Cookie \"bStore\" is set without the Secure attribute over HTTPS. A cookie without the Secure attribute can be transmitted over an unencrypted connection, where a network attacker could intercept it. If this cookie carries session or authentication state, that exposes the session to hijacking."
     },
     {
@@ -1211,7 +1211,7 @@
      "owasp": "A05:2021 – Security Misconfiguration",
      "confidence": "medium",
      "endpoint": null,
-     "verification": "Observed on https://www.microsoft.com in this response header (cookie value redacted): \"Set-Cookie: bStore=<redacted>; expires=Wed, 30-Sep-2026 13:25:48 GMT\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "verification": "Observed on https://www.microsoft.com in this response header (cookie value redacted): \"Set-Cookie: bStore=<redacted>; expires=Wed, 30-Sep-2026 15:17:37 GMT\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
      "description": "Cookie \"bStore\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
     },
     {
@@ -1240,7 +1240,7 @@
    "url": "https://www.mozilla.org",
    "finalUrl": "https://www.mozilla.org",
    "responseStatus": 200,
-   "elapsedMs": 9871,
+   "elapsedMs": 11036,
    "score": 100,
    "findings": [
     {
@@ -1279,7 +1279,7 @@
    "url": "https://www.nasa.gov",
    "finalUrl": "https://www.nasa.gov",
    "responseStatus": 200,
-   "elapsedMs": 13589,
+   "elapsedMs": 13850,
    "score": 85,
    "findings": [
     {
@@ -1338,7 +1338,7 @@
    "url": "https://www.netlify.com",
    "finalUrl": "https://www.netlify.com",
    "responseStatus": 200,
-   "elapsedMs": 5491,
+   "elapsedMs": 6986,
    "score": 73,
    "findings": [
     {
@@ -1417,7 +1417,7 @@
    "url": "https://www.notion.so",
    "finalUrl": "https://www.notion.so",
    "responseStatus": 200,
-   "elapsedMs": 9956,
+   "elapsedMs": 8913,
    "score": 63,
    "findings": [
     {
@@ -1437,7 +1437,7 @@
      "owasp": "A05:2021 – Security Misconfiguration",
      "confidence": "medium",
      "endpoint": null,
-     "verification": "Observed on https://www.notion.so in this response header (cookie value redacted): \"Set-Cookie: notion_browser_id=<redacted>; Path=/; Expires=Thu, 30 Sep 2027 13:26:26 GMT; Domain=.notion.com\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "verification": "Observed on https://www.notion.so in this response header (cookie value redacted): \"Set-Cookie: notion_browser_id=<redacted>; Path=/; Expires=Thu, 30 Sep 2027 15:18:15 GMT; Domain=.notion.com\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
      "description": "Cookie \"notion_browser_id\" is set without the Secure attribute over HTTPS. A cookie without the Secure attribute can be transmitted over an unencrypted connection, where a network attacker could intercept it. If this cookie carries session or authentication state, that exposes the session to hijacking."
     },
     {
@@ -1447,7 +1447,7 @@
      "owasp": "A05:2021 – Security Misconfiguration",
      "confidence": "medium",
      "endpoint": null,
-     "verification": "Observed on https://www.notion.so in this response header (cookie value redacted): \"Set-Cookie: notion_browser_id=<redacted>; Path=/; Expires=Thu, 30 Sep 2027 13:26:26 GMT; Domain=.notion.com\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "verification": "Observed on https://www.notion.so in this response header (cookie value redacted): \"Set-Cookie: notion_browser_id=<redacted>; Path=/; Expires=Thu, 30 Sep 2027 15:18:15 GMT; Domain=.notion.com\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
      "description": "Cookie \"notion_browser_id\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
     },
     {
@@ -1457,7 +1457,7 @@
      "owasp": "A05:2021 – Security Misconfiguration",
      "confidence": "medium",
      "endpoint": null,
-     "verification": "Observed on https://www.notion.so in this response header (cookie value redacted): \"Set-Cookie: notion_check_cookie_consent=<redacted>; Path=/; Expires=Thu, 01 Oct 2026 13:26:26 GMT; Domain=.notion.com\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "verification": "Observed on https://www.notion.so in this response header (cookie value redacted): \"Set-Cookie: notion_check_cookie_consent=<redacted>; Path=/; Expires=Thu, 01 Oct 2026 15:18:15 GMT; Domain=.notion.com\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
      "description": "Cookie \"notion_check_cookie_consent\" is set without the Secure attribute over HTTPS. A cookie without the Secure attribute can be transmitted over an unencrypted connection, where a network attacker could intercept it. If this cookie carries session or authentication state, that exposes the session to hijacking."
     },
     {
@@ -1467,7 +1467,7 @@
      "owasp": "A05:2021 – Security Misconfiguration",
      "confidence": "medium",
      "endpoint": null,
-     "verification": "Observed on https://www.notion.so in this response header (cookie value redacted): \"Set-Cookie: notion_check_cookie_consent=<redacted>; Path=/; Expires=Thu, 01 Oct 2026 13:26:26 GMT; Domain=.notion.com\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "verification": "Observed on https://www.notion.so in this response header (cookie value redacted): \"Set-Cookie: notion_check_cookie_consent=<redacted>; Path=/; Expires=Thu, 01 Oct 2026 15:18:15 GMT; Domain=.notion.com\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
      "description": "Cookie \"notion_check_cookie_consent\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
     },
     {
@@ -1506,7 +1506,7 @@
    "url": "https://www.npmjs.com",
    "finalUrl": "https://www.npmjs.com",
    "responseStatus": 403,
-   "elapsedMs": 4988,
+   "elapsedMs": 5443,
    "score": 100,
    "findings": [
     {
@@ -1517,7 +1517,7 @@
      "confidence": "high",
      "endpoint": null,
      "verification": "Informational scan-coverage context — not a detected vulnerability.",
-     "description": "The request for this page was answered by Cloudflare's bot-protection layer rather than by the site itself, so what was analysed is the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather than this site, so those findings have been withheld rather than reported against you. THIS IS NOT A CLEAN RESULT: it is an incomplete one, and the score reflects only what could still be observed. Detected by: cf-mitigated response header: challenge."
+     "description": "The request for this page was answered by Cloudflare's bot-protection layer rather than by the site itself. WHY IT WAS JUDGED A BLOCK: The server answered with HTTP 403 Forbidden and a Cloudflare response header that says the request was challenged or blocked (cf-mitigated response header: challenge). Cloudflare sets that header on the requests it stops. What was analysed is therefore the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather tha"
     },
     {
      "title": "Active Exploit Probing Skipped (Unverified Target)",
@@ -1535,7 +1535,7 @@
    "url": "https://www.nytimes.com",
    "finalUrl": "https://www.nytimes.com",
    "responseStatus": 403,
-   "elapsedMs": 8826,
+   "elapsedMs": 5079,
    "score": 100,
    "findings": [
     {
@@ -1546,7 +1546,7 @@
      "confidence": "high",
      "endpoint": null,
      "verification": "Informational scan-coverage context — not a detected vulnerability.",
-     "description": "The request for this page was answered by DataDome's bot-protection layer rather than by the site itself, so what was analysed is the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather than this site, so those findings have been withheld rather than reported against you. THIS IS NOT A CLEAN RESULT: it is an incomplete one, and the score reflects only what could still be observed. Detected by: DataDome captcha delivery."
+     "description": "The request for this page was answered by DataDome's bot-protection layer rather than by the site itself. WHY IT WAS JUDGED A BLOCK: The server answered with HTTP 403 Forbidden and a 771-character body containing DataDome's challenge fingerprint (DataDome captcha delivery). That marker appears only on DataDome's challenge or captcha pages. What was analysed is therefore the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather than this site, so"
     },
     {
      "title": "Active Exploit Probing Skipped (Unverified Target)",
@@ -1564,7 +1564,7 @@
    "url": "https://www.paypal.com",
    "finalUrl": "https://www.paypal.com",
    "responseStatus": 200,
-   "elapsedMs": 23384,
+   "elapsedMs": 17135,
    "score": 93,
    "findings": [
     {
@@ -1574,7 +1574,7 @@
      "owasp": "A05:2021 – Security Misconfiguration",
      "confidence": "medium",
      "endpoint": null,
-     "verification": "Observed on https://www.paypal.com in this response header (cookie value redacted): \"Set-Cookie: ts_c=<redacted>; Path=/; Domain=paypal.com; Expires=Sat, 29 Sep 2029 13:26:50 GMT; Secure\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "verification": "Observed on https://www.paypal.com in this response header (cookie value redacted): \"Set-Cookie: ts_c=<redacted>; Path=/; Domain=paypal.com; Expires=Sat, 29 Sep 2029 15:18:35 GMT; Secure\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
      "description": "Cookie \"ts_c\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
     },
     {
@@ -1603,7 +1603,7 @@
    "url": "https://www.reddit.com",
    "finalUrl": "https://www.reddit.com",
    "responseStatus": 200,
-   "elapsedMs": 5907,
+   "elapsedMs": 6369,
    "score": 93,
    "findings": [
     {
@@ -1652,7 +1652,7 @@
    "url": "https://www.reuters.com",
    "finalUrl": "https://www.reuters.com",
    "responseStatus": 401,
-   "elapsedMs": 3534,
+   "elapsedMs": 3275,
    "score": 100,
    "findings": [
     {
@@ -1663,7 +1663,7 @@
      "confidence": "high",
      "endpoint": null,
      "verification": "Informational scan-coverage context — not a detected vulnerability.",
-     "description": "The request for this page was answered by DataDome's bot-protection layer rather than by the site itself, so what was analysed is the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather than this site, so those findings have been withheld rather than reported against you. THIS IS NOT A CLEAN RESULT: it is an incomplete one, and the score reflects only what could still be observed. Detected by: DataDome captcha delivery."
+     "description": "The request for this page was answered by DataDome's bot-protection layer rather than by the site itself. WHY IT WAS JUDGED A BLOCK: The server answered with HTTP 401 Unauthorized and a 771-character body containing DataDome's challenge fingerprint (DataDome captcha delivery). That marker appears only on DataDome's challenge or captcha pages. What was analysed is therefore the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather than this site,"
     },
     {
      "title": "Active Exploit Probing Skipped (Unverified Target)",
@@ -1681,7 +1681,7 @@
    "url": "https://www.shopify.com",
    "finalUrl": "https://www.shopify.com",
    "responseStatus": 200,
-   "elapsedMs": 7449,
+   "elapsedMs": 7141,
    "score": 85,
    "findings": [
     {
@@ -1730,7 +1730,7 @@
    "url": "https://www.theguardian.com",
    "finalUrl": "https://www.theguardian.com",
    "responseStatus": 200,
-   "elapsedMs": 8772,
+   "elapsedMs": 9847,
    "score": 70,
    "findings": [
     {
@@ -1770,7 +1770,7 @@
      "owasp": "A05:2021 – Security Misconfiguration",
      "confidence": "medium",
      "endpoint": null,
-     "verification": "Observed on https://www.theguardian.com in this response header (cookie value redacted): \"Set-Cookie: gu_v2_mvt_id=<redacted>; path=/; max-age=7776000; domain=.theguardian.com; Secure\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "verification": "Observed on https://www.theguardian.com in this response header (cookie value redacted): \"Set-Cookie: gu_v2_mvt_id=<redacted>; path=/; expires=Tue, 29 Dec 2026 15:19:09 GMT; domain=.theguardian.com; Secure\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
      "description": "Cookie \"gu_v2_mvt_id\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
     },
     {
@@ -1799,7 +1799,7 @@
    "url": "https://www.wikipedia.org",
    "finalUrl": "https://www.wikipedia.org",
    "responseStatus": 200,
-   "elapsedMs": 3840,
+   "elapsedMs": 4188,
    "score": 78,
    "findings": [
     {
@@ -1868,7 +1868,7 @@
    "url": "https://zoom.us",
    "finalUrl": "https://zoom.us",
    "responseStatus": 200,
-   "elapsedMs": 6836,
+   "elapsedMs": 6757,
    "score": 60,
    "findings": [
     {
@@ -1908,7 +1908,7 @@
      "owasp": "A05:2021 – Security Misconfiguration",
      "confidence": "medium",
      "endpoint": null,
-     "verification": "Observed on https://zoom.us in this response header (cookie value redacted): \"Set-Cookie: _zm_mtk_guid=<redacted>; Expires=Fri, 29 Sep 2028 13:27:45 GMT; Max-Age=63072000; Domain=zoom.us; Path=/; Secure\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "verification": "Observed on https://zoom.us in this response header (cookie value redacted): \"Set-Cookie: _zm_mtk_guid=<redacted>; Expires=Fri, 29 Sep 2028 15:19:26 GMT; Max-Age=63072000; Domain=zoom.us; Path=/; Secure\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
      "description": "Cookie \"_zm_mtk_guid\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
     },
     {
@@ -1918,7 +1918,7 @@
      "owasp": "A05:2021 – Security Misconfiguration",
      "confidence": "medium",
      "endpoint": null,
-     "verification": "Observed on https://zoom.us in this response header (cookie value redacted): \"Set-Cookie: _zm_visitor_guid=<redacted>; Expires=Thu, 30 Sep 2027 13:27:45 GMT; Max-Age=31536000; Domain=zoom.us; Path=/; Secure\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "verification": "Observed on https://zoom.us in this response header (cookie value redacted): \"Set-Cookie: _zm_visitor_guid=<redacted>; Expires=Thu, 30 Sep 2027 15:19:26 GMT; Max-Age=31536000; Domain=zoom.us; Path=/; Secure\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
      "description": "Cookie \"_zm_visitor_guid\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
     },
     {

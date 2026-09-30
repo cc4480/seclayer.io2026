@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detectChallengePage } from './challengePage.js';
+import { detectChallengePage, explainChallenge } from './challengePage.js';
 import { compileStaticFindings } from './findings.js';
 
 const page = (title: string, body = '') =>
@@ -123,4 +123,66 @@ test('a real page recovered by the browser is not a challenge', () => {
     + '<body><main><h1>Welcome</h1><p>' + 'x'.repeat(3000) + '</p></main></body></html>';
   const v = detectChallengePage(200, html, { 'content-security-policy': "default-src 'self'" });
   assert.equal(v.isChallenge, false);
+});
+
+const baseDiag = () => ({
+  url: 'https://example.com', responseStatus: 403, sslSecure: true,
+  headers: { server: 'cloudflare' }, missingHeaders: [], techLeaked: [], probedPaths: [],
+  cookieIssues: [], cookieEvidence: {}, sastFindings: [], scaFindings: [], scaLibraries: [],
+  exposedConfigs: [], openRedirects: [], paramEndpoints: [], crawledPages: [], subdomains: [],
+  dnsRecords: [], headerEvidence: {}, redirectChain: [], tlsInfo: {}, apiFindings: [], redTeamFindings: [],
+});
+
+test('a header block is explained with the status, the header and its value', () => {
+  const v = detectChallengePage(403, page('Just a moment'), { 'cf-mitigated': 'challenge' });
+  assert.equal(v.rule, 'header');
+  assert.equal(v.status, 403);
+  const why = explainChallenge(v);
+  assert.match(why, /HTTP 403 Forbidden/);
+  assert.match(why, /cf-mitigated response header: challenge/);
+  assert.match(why, /Cloudflare/);
+});
+
+test('the header explanation uses the right article', () => {
+  const v = detectChallengePage(202, page('Home'), { 'x-amzn-waf-action': 'challenge' });
+  assert.match(explainChallenge(v), /and an AWS WAF response header/);
+});
+
+test('a title block quotes the exact title it fired on', () => {
+  const v = detectChallengePage(503, page('Just a moment...'));
+  assert.equal(v.rule, 'title');
+  const why = explainChallenge(v);
+  assert.match(why, /HTTP 503 Service Unavailable/);
+  assert.match(why, /"Just a moment\.\.\."/);
+});
+
+test('a body block names the fingerprint and the vendor', () => {
+  const v = detectChallengePage(401, page('Reuters', '<script src="https://geo.captcha-delivery.com/x.js"></script>'));
+  assert.equal(v.rule, 'body');
+  const why = explainChallenge(v);
+  assert.match(why, /HTTP 401 Unauthorized/);
+  assert.match(why, /DataDome/);
+  assert.match(why, /DataDome captcha delivery/);
+});
+
+test('an unattributed block says no vendor was identified and why it is still a block', () => {
+  const v = detectChallengePage(403, page('Oops', '<p>denied</p>'));
+  assert.equal(v.vendor, null);
+  assert.equal(v.rule, 'bare-status');
+  const why = explainChallenge(v);
+  assert.match(why, /HTTP 403 Forbidden/);
+  assert.match(why, /No bot-protection vendor was identified/);
+  assert.match(why, /-character body/);
+});
+
+test('the report finding carries the exact reason, not just the vendor', () => {
+  const diag: any = { ...baseDiag(), responseStatus: 403, challenge: detectChallengePage(403, page('Just a moment...')) };
+  const { findings } = compileStaticFindings(diag);
+  const f = findings.find((x) => /intercepted by a bot-protection/i.test(x.title))!;
+  assert.match(f.description, /WHY IT WAS JUDGED A BLOCK: .*HTTP 403 Forbidden/);
+  assert.match(f.description, /"Just a moment\.\.\."/);
+});
+
+test('a page that is not a challenge explains nothing', () => {
+  assert.equal(explainChallenge(detectChallengePage(200, page('Home', '<p>hello</p>'))), '');
 });

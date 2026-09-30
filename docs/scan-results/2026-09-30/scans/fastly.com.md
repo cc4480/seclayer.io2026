@@ -1,7 +1,7 @@
 # fastly.com
 
 - Requested: `https://www.fastly.com`
-- HTTP 200, 11.2s
+- HTTP 200, 14.5s
 - Score 68/100 — grade D
 - 8 findings, 5 above Info
 

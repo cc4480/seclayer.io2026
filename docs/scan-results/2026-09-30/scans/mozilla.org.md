@@ -1,7 +1,7 @@
 # mozilla.org
 
 - Requested: `https://www.mozilla.org`
-- HTTP 200, 9.9s
+- HTTP 200, 11.0s
 - Score 100/100 — grade A
 - 3 findings, 0 above Info
 

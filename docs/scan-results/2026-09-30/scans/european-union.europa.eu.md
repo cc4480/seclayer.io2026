@@ -1,7 +1,7 @@
 # european-union.europa.eu
 
 - Requested: `https://european-union.europa.eu`
-- HTTP 200, 11.1s
+- HTTP 200, 13.6s
 - Score 93/100 — grade A
 - 3 findings, 1 above Info
 

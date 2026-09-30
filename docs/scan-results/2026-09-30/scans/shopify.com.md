@@ -1,7 +1,7 @@
 # shopify.com
 
 - Requested: `https://www.shopify.com`
-- HTTP 200, 7.4s
+- HTTP 200, 7.1s
 - Score 85/100 — grade B
 - 4 findings, 2 above Info
 

@@ -1,7 +1,7 @@
 # netlify.com
 
 - Requested: `https://www.netlify.com`
-- HTTP 200, 5.5s
+- HTTP 200, 7.0s
 - Score 73/100 — grade C
 - 7 findings, 4 above Info
 

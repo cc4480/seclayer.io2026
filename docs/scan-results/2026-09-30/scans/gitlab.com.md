@@ -1,7 +1,7 @@
 # gitlab.com
 
 - Requested: `https://gitlab.com`
-- HTTP 200, 13.2s
+- HTTP 200, 12.5s
 - Score 78/100 — grade C
 - 5 findings, 3 above Info
 

@@ -1,7 +1,7 @@
 # figma.com
 
 - Requested: `https://www.figma.com`
-- HTTP 200, 13.6s
+- HTTP 200, 13.1s
 - Score 100/100 — grade A
 - 2 findings, 0 above Info
 

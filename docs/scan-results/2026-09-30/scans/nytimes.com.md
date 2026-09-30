@@ -1,7 +1,7 @@
 # nytimes.com
 
 - Requested: `https://www.nytimes.com`
-- HTTP 403, 8.8s
+- HTTP 403, 5.1s
 - Score 100/100 — grade A
 - 2 findings, 0 above Info
 

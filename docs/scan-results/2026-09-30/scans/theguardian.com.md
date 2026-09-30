@@ -1,7 +1,7 @@
 # theguardian.com
 
 - Requested: `https://www.theguardian.com`
-- HTTP 200, 8.8s
+- HTTP 200, 9.8s
 - Score 70/100 — grade C
 - 6 findings, 4 above Info
 
@@ -26,7 +26,7 @@ Observed on https://www.theguardian.com in this response header (cookie value re
 **Medium** · medium confidence · A05:2021 – Security Misconfiguration · IAST
 
 ```
-Observed on https://www.theguardian.com in this response header (cookie value redacted): "Set-Cookie: gu_v2_mvt_id=<redacted>; path=/; max-age=7776000; domain=.theguardian.com; Secure". A site may serve different cookie attributes to different clients, so a browser can show otherwise.
+Observed on https://www.theguardian.com in this response header (cookie value redacted): "Set-Cookie: gu_v2_mvt_id=<redacted>; path=/; expires=Tue, 29 Dec 2026 15:19:09 GMT; domain=.theguardian.com; Secure". A site may serve different cookie attributes to different clients, so a browser can show otherwise.
 ```
 
 ### Cookie "gu_v2_mvt_id" is set without the Secure attribute over HTTPS

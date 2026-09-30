@@ -1,7 +1,7 @@
 # mapbox.com
 
 - Requested: `https://www.mapbox.com`
-- HTTP 200, 8.9s
+- HTTP 200, 11.8s
 - Score 100/100 — grade A
 - 2 findings, 0 above Info
 

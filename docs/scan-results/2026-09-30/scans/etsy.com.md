@@ -1,7 +1,7 @@
 # etsy.com
 
 - Requested: `https://www.etsy.com`
-- HTTP 403, 4.8s
+- HTTP 403, 4.7s
 - Score 100/100 — grade A
 - 2 findings, 0 above Info
 
