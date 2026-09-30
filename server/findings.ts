@@ -522,6 +522,7 @@ function buildApiSecFindings(diag: DiagnosticResult): Finding[] {
     category: "API_SEC",
     endpoint: api.endpoint,
     evidence: api.evidence, // exploit receipt, when the probe captured one
+    ...(api.verification ? { verification: api.verification } : {}),
   }));
 }
 

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compileStaticFindings, splitMissingHeaders } from './findings.js';
+import { assessCsrf } from './csrfProbe.js';
 
 // Minimal DiagnosticResult, mirroring the helper in scanner.test.ts.
 function baseDiag(overrides: any = {}): any {
@@ -169,4 +170,25 @@ test('Referrer-Policy stays advisory — its absence is not a finding', () => {
     !r.findings.some((f) => /Referrer-Policy/i.test(f.title)),
     'a missing Referrer-Policy must not be reported',
   );
+});
+
+test('the passive CSRF posture finding is not described as an active exploit probe', () => {
+  const csrf = assessCsrf(
+    ['sid=abc123; Path=/; SameSite=None; Secure'],
+    [{ url: 'https://t.test/transfer', method: 'POST', params: ['amount', 'to'], discoveredOnPage: 'https://t.test/account' }],
+  );
+  assert.ok(csrf, 'expected a CSRF finding');
+  const r = compileStaticFindings(baseDiag({ apiSecFindings: [csrf] }));
+  const f = r.findings.find((x) => /Cross-Site Request Forgery/i.test(x.title));
+  assert.ok(f, 'CSRF finding should be reported');
+  assert.doesNotMatch(f!.verification ?? '', /active exploit probe|active exploitation/i);
+  assert.match(f!.verification ?? '', /No forged request was sent/);
+});
+
+test('an API_SEC probe that does not set its own note keeps the active-probe wording', () => {
+  const r = compileStaticFindings(baseDiag({
+    apiSecFindings: [{ testName: 'Some active API probe', severity: 'high', description: 'd', fix: 'f', endpoint: 'https://t.test/api' }],
+  }));
+  const f = r.findings.find((x) => x.title === 'Some active API probe');
+  assert.match(f!.verification ?? '', /active exploit probe/i);
 });

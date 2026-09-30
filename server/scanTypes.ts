@@ -115,6 +115,10 @@ export interface DiagnosticResult {
     // branches, which read as "needs verification ... confirmed" until they
     // declared this.
     confidence?: "low" | "medium" | "high";
+    // How this finding was established, when the category's default wording would be wrong. API_SEC
+    // defaults to "Detected by an active exploit probe", which is false for a probe that only reads
+    // what the page and its cookies already show.
+    verification?: string;
   }>;
   // True when active exploit probing (SQLi/XSS/cmd-injection/SSRF/GraphQL/BOLA
   // fuzzing) was skipped because the target's domain ownership isn't verified.

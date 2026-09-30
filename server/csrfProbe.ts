@@ -96,5 +96,8 @@ export function assessCsrf(setCookieLines: string[], forms: CsrfForm[]): any | n
     fix: `Either restore SameSite protection on the "${sessionCookie}" cookie (set SameSite=Lax or Strict unless a genuine cross-site need requires None) OR add a per-session anti-CSRF token to state-changing forms and verify it server-side. Defense in depth applies both.`,
     endpoint: exposed.url,
     evidence,
+    // Runs on every tier, on unverified targets too, so it must not be labelled an active probe.
+    verification:
+      "Inferred from the session cookie's SameSite attribute and a tokenless POST form found while crawling. No forged request was sent, so this is a posture observation to confirm, not a proven exploit.",
   };
 }
