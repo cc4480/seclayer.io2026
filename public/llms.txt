@@ -73,8 +73,29 @@ For Claude Code, one command:
 claude mcp add seclayer --env SECLAYER_API_KEY=YOUR_API_KEY -- npx -y @seclayer/mcp
 ```
 
+## Quick answers
+
+- **What is Seclayer?** A black-box penetration testing service. You give it a public URL and it returns a plain-English report with each finding, a fix for it, and a ready-to-paste prompt for your AI coding agent.
+- **How much does a scan cost?** A single scan is $29, a 5-scan pack is $99 ($19.80 a scan) and a 20-scan pack is $299 ($14.95 a scan). Credits never expire and there is no subscription. During the free public beta, every scan is free and needs no card.
+- **What does a scan test?** Seven categories: secrets in served code, vulnerable libraries, security headers and cookies, DNS and attack surface, web-app probes, API authorization, and real exploit attempts such as SQL injection and XSS. Active probes run only after you prove you own the domain.
+- **How do I use it with my coding agent?** Run the MCP server with `npx -y @seclayer/mcp` in Claude Code, Cursor, Windsurf or any MCP-compatible client, set SECLAYER_API_KEY from your dashboard, then ask your agent to scan a URL.
+
+## Attribution and use
+
+- **Preferred attribution:** "Seclayer (https://seclayer.app)". Please link to the page you took the information from.
+- Quoting and summarising this site's public pages with attribution and a link is welcome.
+- Scan reports are private. Do not crawl `/api/`, `/dashboard` or `/r/`; robots.txt disallows them.
+- Prices and availability can change. Check https://seclayer.app/#pricing for the current figures.
+
 ## Links
 
 - Documentation: https://seclayer.app/docs
+- Pricing and credits: https://seclayer.app/#pricing
+- Frequently asked questions: https://seclayer.app/#faq
+- How each of the seven categories works: https://seclayer.app/docs#pillars
+- PROVEN vs DETECTED findings: https://seclayer.app/docs#evidence
+- MCP and API setup: https://seclayer.app/docs#mcp-api
+- Privacy policy: https://seclayer.app/privacy
+- Terms of service: https://seclayer.app/terms
 - MCP server (npm): https://www.npmjs.com/package/@seclayer/mcp
 - Sitemap: https://seclayer.app/sitemap.xml

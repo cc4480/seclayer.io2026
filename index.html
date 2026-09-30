@@ -88,7 +88,7 @@
       "operatingSystem": "Windows, macOS, Linux",
       "url": "https://www.npmjs.com/package/@seclayer/mcp",
       "downloadUrl": "https://www.npmjs.com/package/@seclayer/mcp",
-      "softwareVersion": "0.1.0",
+      "softwareVersion": "1.0.0",
       "description": "Official Model Context Protocol (MCP) server for Seclayer. Run a live black-box security scan from Claude Code, Cursor, Windsurf, or any MCP-compatible AI coding agent — scan a URL, review findings, and fetch reports via the seclayer_scan, seclayer_list_scans, and seclayer_get_report tools. Registry name: app.seclayer/mcp.",
       "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
       "provider": { "@type": "Organization", "name": "Seclayer", "url": "https://seclayer.app/" }
@@ -130,6 +130,7 @@
       ]
     }
     </script>
+    <!--FAQ_JSONLD-->
   </head>
   <body>
     <!--
@@ -140,21 +141,13 @@
       Inside <noscript> because that is honest: it is genuinely what someone
       with JavaScript disabled gets, and the same links exist in the rendered
       page, so nothing is shown to crawlers that users do not see.
+
+      The body below is generated at build time from src/content/siteContent.ts by
+      vite-plugin-static-fallback.ts, the same module the visible landing
+      sections read, so the two cannot drift apart.
     -->
     <noscript>
-      <h1>Seclayer — black-box penetration testing SaaS &amp; MCP server</h1>
-      <p>Point Seclayer at a public URL and get a real black-box penetration test: signature-confirmed findings across seven AppSec categories (SAST, SCA, IAST, EASM, DAST, RED_TEAM, API_SEC), each with a plain-English impact statement, a stack-tailored fix, and a ready-to-paste remediation prompt for an AI coding agent.</p>
-      <p>Passive recon runs on any public URL. Active exploitation — SQL injection, XSS, SSRF, BOLA/IDOR, JWT and business-logic probes — unlocks once you prove you own the target's domain, so it can't be used as an anonymous attack proxy. Every active finding ships a replayable receipt: the exact request and response, quoted verbatim.</p>
-      <p>Pay per scan, no subscription, credits never expire. A free public beta is active now. Use it from the web dashboard, a plain HTTP API, or the official MCP server (<code>@seclayer/mcp</code>) in Claude Code, Cursor, Windsurf, or any MCP-compatible client.</p>
-      <p>Seclayer needs JavaScript to run a scan interactively. These pages read fine without it:</p>
-      <nav>
-        <ul>
-          <li><a href="/">Home</a></li>
-          <li><a href="/docs">Documentation — API and MCP server</a></li>
-          <li><a href="/privacy">Privacy policy</a></li>
-          <li><a href="/terms">Terms of service</a></li>
-        </ul>
-      </nav>
+      <!--STATIC_FALLBACK-->
     </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

@@ -12,6 +12,10 @@ interface NavbarProps {
   onLoginClick: () => void;
 }
 
+// Plain left-click only: a modified click (new tab, new window) keeps the browser's
+// own behaviour, which is what makes these real links rather than buttons.
+const plainClick = (e: React.MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+
 export default function Navbar({
   currentView,
   onNavigate,
@@ -70,17 +74,19 @@ export default function Navbar({
 
         {/* Center menu */}
         <div className="hidden md:flex items-center space-x-6">
-          <button
-            onClick={() => onNavigate('landing')}
+          <a href="/"
+            onClick={(e) => { if (!plainClick(e)) return; e.preventDefault(); onNavigate('landing'); }}
             className={`font-mono text-xs uppercase tracking-widest transition-all ${
               currentView === 'landing' ? 'text-[#22c55e]' : 'text-[#a1a1aa] hover:text-white'
             }`}
             id="nav-link-home"
           >
             Home
-          </button>
-          <button
-            onClick={() => {
+          </a>
+          <a href="/#faq"
+            onClick={(e) => {
+              if (!plainClick(e)) return;
+              e.preventDefault();
               // The FAQ lives as a section on the landing page, not its own
               // route — navigate home first (no-op if already there), then wait
               // a paint for it to mount before scrolling to the anchor.
@@ -93,16 +99,16 @@ export default function Navbar({
             id="nav-link-faq"
           >
             FAQ
-          </button>
-          <button
-            onClick={() => onNavigate('docs')}
+          </a>
+          <a href="/docs"
+            onClick={(e) => { if (!plainClick(e)) return; e.preventDefault(); onNavigate('docs'); }}
             className={`font-mono text-xs uppercase tracking-widest transition-all ${
               currentView === 'docs' ? 'text-[#22c55e]' : 'text-[#a1a1aa] hover:text-white'
             }`}
             id="nav-link-docs"
           >
             Docs
-          </button>
+          </a>
           <button
             onClick={() => onNavigate('dashboard')}
             className={`font-mono text-xs uppercase tracking-widest transition-all ${

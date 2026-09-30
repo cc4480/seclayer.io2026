@@ -13,7 +13,7 @@ export default function PricingSection({ onSelectPack, freeMode }: { onSelectPac
   const select = (pack: 'single' | 'pack5' | 'pack20') => (freeMode ? focusHeroInput() : onSelectPack(pack));
   const label = (paid: string) => (freeMode ? 'Scan free during beta' : paid);
   return (
-    <div className="max-w-6xl mx-auto py-24 px-6">
+    <div id="pricing" className="max-w-6xl mx-auto py-24 px-6 scroll-mt-20">
       <div className="text-center mb-16">
         <p className="text-[#22c55e] font-mono text-xs uppercase tracking-widest mb-3">Simple Pay-As-You-Go</p>
         <h2 className="text-3xl font-bold font-mono tracking-tighter text-white">Purchase Credits. Run Scans. Zero Lock-In.</h2>

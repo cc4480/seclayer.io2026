@@ -3,6 +3,10 @@ import PricingSection from '../components/landing/PricingSection.js';
 import McpSection from '../components/landing/McpSection.js';
 import SampleReportSection from '../components/landing/SampleReportSection.js';
 import FaqSection from '../components/landing/FaqSection.js';
+import QuickAnswers from '../components/landing/QuickAnswers.js';
+import HowItWorks from '../components/landing/HowItWorks.js';
+import WhatWeTest from '../components/landing/WhatWeTest.js';
+import InternalLink from '../components/landing/InternalLink.js';
 
 interface LandingProps {
   onStartTrial: (initialUrl: string) => void;
@@ -15,6 +19,9 @@ export default function Landing({ onStartTrial, onNavigate, onSelectPack, freeMo
   return (
     <div className="min-h-screen bg-[#09090b] text-[#a1a1aa] selection:bg-[#22c55e]/30 selection:text-[#22c55e]">
       <HeroSection onStartTrial={onStartTrial} />
+      <QuickAnswers onNavigate={onNavigate} />
+      <HowItWorks />
+      <WhatWeTest onNavigate={onNavigate} />
       <PricingSection onSelectPack={onSelectPack} freeMode={freeMode} />
       <McpSection onNavigate={onNavigate} />
       <SampleReportSection />
@@ -25,11 +32,11 @@ export default function Landing({ onStartTrial, onNavigate, onSelectPack, freeMo
         <div className="max-w-7xl mx-auto px-6 space-y-4">
           <p className="text-[11px]">Domain: <strong className="text-white">seclayer.app</strong></p>
           <nav className="flex items-center justify-center gap-4 text-[11px]" aria-label="Legal">
-            <button onClick={() => onNavigate('docs')} className="text-[#52525b] hover:text-[#22c55e] transition-colors cursor-pointer">Docs</button>
+            <InternalLink href="/docs" onNavigate={onNavigate} className="text-[#52525b] hover:text-[#22c55e] transition-colors cursor-pointer">Docs</InternalLink>
             <span className="text-[#27272a]" aria-hidden="true">•</span>
-            <button onClick={() => onNavigate('privacy')} className="text-[#52525b] hover:text-[#22c55e] transition-colors cursor-pointer" id="footer-privacy">Privacy Policy</button>
+            <InternalLink href="/privacy" onNavigate={onNavigate} className="text-[#52525b] hover:text-[#22c55e] transition-colors cursor-pointer" id="footer-privacy">Privacy Policy</InternalLink>
             <span className="text-[#27272a]" aria-hidden="true">•</span>
-            <button onClick={() => onNavigate('terms')} className="text-[#52525b] hover:text-[#22c55e] transition-colors cursor-pointer" id="footer-terms">Terms of Service</button>
+            <InternalLink href="/terms" onNavigate={onNavigate} className="text-[#52525b] hover:text-[#22c55e] transition-colors cursor-pointer" id="footer-terms">Terms of Service</InternalLink>
           </nav>
           <p className="text-[#52525b]">© 2026 Seclayer Penetration Technologies. All rights reserved. Support: hello@seclayer.app</p>
         </div>
