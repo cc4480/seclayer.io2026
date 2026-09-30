@@ -42,6 +42,16 @@ test("does NOT flag ordinary opaque/base64 session ids or short values", () => {
   assert.equal(scanCookiesForSerialized([""]).length, 0);
 });
 
+test("does NOT flag a long opaque token with a magic-byte substring buried mid-string (Akamai bm_sz/_abck false positive)", () => {
+  // Confirmed against real salesforce.com/ibm.com cookies during the
+  // 2026-09-28 live-site sweep: "gAQ" (part of the pickle marker) appears by
+  // chance inside this long, high-entropy Akamai Bot Manager token, which
+  // has nothing to do with Python pickle.
+  const akamai =
+    "F5A3F19E820E792C33CFA48E94AF4D07~YAAQz/jNFz9hrOSgAQAAsumz5wHK0r1+8GtxmGvKvQnJYv61X8tqbclPe8fBWjyqbNTidySRzkDisBEDnZzSg4N3p9BZrGc3ah64ZPksCGeEn7UmANafzuGMx/NPvWovG7aZ/lDFX0/67sSoe7HdtFAXnFWzf4ETHAZcGvdnGwr+A/LfzmRAxtdnaOBuge0rpLlWambtRLAkll3mKI9eofb/Y8Npm2wTEH6mZIYzKzLZ1ppKjV+WNK2+xWGD6CyICzN7CSdF445zUCUY/ZDjLb0Vh0N+RqG3Ugpdrd9gUl5CfL8xt3S59pxV9/lD5OaqIfYKAdY5WdkvBXnI+tRg1dPm8x+Vaazs2FP5AIGb4XaU8Q==~4408371~4273476";
+  assert.equal(scanCookiesForSerialized([`bm_sz=${akamai}`]).length, 0);
+});
+
 test("reports each distinct serialized cookie once, not per format", () => {
   const f = scanCookiesForSerialized([
     "state=rO0ABXNyABFqYXZhLnV0aWwuSGFzaE1hcA",

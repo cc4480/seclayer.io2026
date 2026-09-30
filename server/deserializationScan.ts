@@ -32,17 +32,28 @@ interface Marker {
 // Each marker is anchored to a serialization format's magic bytes / grammar, not
 // to loose base64 — the same discipline the SQL/LDAP error signatures use. A
 // generic base64 or JWT (three dot-separated base64url segments) must not match.
+// The Java/Ruby/Python markers are anchored to the START of the cookie value
+// (^). A real serialized-object cookie IS the base64 encoding of the object,
+// so its magic bytes sit at offset 0 — never mid-string. Without the anchor,
+// a short magic (e.g. pickle's 3-char "gA[JNQU]") coincidentally appears
+// inside any sufficiently long, high-entropy opaque token — confirmed as a
+// false positive against real Akamai Bot Manager cookies (_abck/bm_sz) on
+// salesforce.com and ibm.com during the 2026-09-28 live-site sweep, where the
+// pickle marker matched a substring buried deep inside a ~250-char Akamai
+// sensor token that has nothing to do with Python. PHP's markers already
+// require enough surrounding structure (digits/colons/braces) that this
+// class of collision doesn't apply to them.
 const MARKERS: Marker[] = [
   // Java: AC ED 00 05 → base64 "rO0AB". Extremely specific.
-  { format: "Java", rx: /rO0AB[A-Za-z0-9+/=]{8,}/, note: "base64 of the Java serialization stream header (AC ED 00 05)" },
+  { format: "Java", rx: /^rO0AB[A-Za-z0-9+/=]{8,}/, note: "base64 of the Java serialization stream header (AC ED 00 05)" },
   // PHP serialized object: O:<len>:"<Class>":<n>:{ …
   { format: "PHP", rx: /(?:^|[^A-Za-z0-9])O:\d{1,3}:"[^"]{1,120}":\d{1,4}:\{/, note: 'a PHP serialized object (O:len:"Class":n:{…})' },
   // PHP serialized array: a:<n>:{ followed by a typed element.
   { format: "PHP", rx: /(?:^|[^A-Za-z0-9])a:\d{1,4}:\{[isbdOa]:/, note: "a PHP serialized array (a:n:{…})" },
-  // Ruby Marshal: 04 08 → base64 "BAh". Anchored long to avoid a chance match.
-  { format: "Ruby (Marshal)", rx: /BAh[A-Za-z0-9+/=]{16,}/, note: "base64 of the Ruby Marshal magic (04 08)" },
-  // Python pickle: 80 02/03/04/05 → base64 "gAJ"/"gAN"/"gAQ"/"gAU"-ish; match the opcode family, anchored long.
-  { format: "Python (pickle)", rx: /gA[JNQU][A-Za-z0-9+/=]{12,}/, note: "base64 of a Python pickle protocol opcode (80 0x)" },
+  // Ruby Marshal: 04 08 → base64 "BAh". Anchored to the start of the value.
+  { format: "Ruby (Marshal)", rx: /^BAh[A-Za-z0-9+/=]{16,}/, note: "base64 of the Ruby Marshal magic (04 08)" },
+  // Python pickle: 80 02/03/04/05 → base64 "gAJ"/"gAN"/"gAQ"/"gAU"-ish; anchored to the start of the value.
+  { format: "Python (pickle)", rx: /^gA[JNQU][A-Za-z0-9+/=]{12,}/, note: "base64 of a Python pickle protocol opcode (80 0x)" },
 ];
 
 // A JWT is three base64url segments joined by dots — legitimate, and never a

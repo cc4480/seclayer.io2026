@@ -97,12 +97,45 @@ test('subdomain-takeover fires on a service fingerprint at root', async () => {
   assert.equal(await runTemplate(tpl, 'https://sub.app.test', normal), null);
 });
 
+test('subdomain-takeover does NOT fire on a live site that merely references herokucdn.com as a CDN asset host', async () => {
+  // Regression for a live false positive: heroku.com's own real homepage
+  // (a 200 response) includes <link rel="preconnect" href="https://www.herokucdn.com">
+  // as an ordinary resource hint, which the old bare "herokucdn.com" word
+  // matched even though the page is nothing like the actual "no such app"
+  // dangling-resource page. Confirmed during the 2026-09-28 live-site sweep.
+  const tpl = TEMPLATES.find((t) => t.id === 'subdomain-takeover')!;
+  const liveHerokuSite: any = async () =>
+    new Response('<!doctype html><html><head><link rel="preconnect" href="https://www.herokucdn.com"></head><body>Welcome</body></html>', {
+      status: 200,
+      headers: { 'content-type': 'text/html' },
+    });
+  assert.equal(await runTemplate(tpl, 'https://www.heroku.com', liveHerokuSite), null);
+});
+
 test('netrc template regex matches machine login/password', async () => {
   const tpl = TEMPLATES.find((t) => t.id === 'netrc-exposed')!;
   const hit: any = async () => new Response('machine api.example.com login bob password s3cret', { status: 200, headers: { 'content-type': 'text/plain' } });
   const miss: any = async () => new Response('nothing to see', { status: 200, headers: { 'content-type': 'text/plain' } });
   assert.ok(await runTemplate(tpl, 'https://app.test', hit));
   assert.equal(await runTemplate(tpl, 'https://app.test', miss), null);
+});
+
+test('kibana-exposed template fires on a real Kibana bootstrap page, not on an SPA that echoes the request path', async () => {
+  // Regression for a live false positive: netflix.com/reddit.com's SPA
+  // catch-all shell at /app/kibana returned 200 and, on reddit.com, the
+  // literal word "kibana" (the request path's own last segment, echoed back
+  // in ordinary shell HTML). "kbn-injected-metadata" is Kibana's actual
+  // bootstrap script id and only appears in a genuine Kibana app shell.
+  const tpl = TEMPLATES.find((t) => t.id === 'kibana-exposed')!;
+  const realKibana: any = async () =>
+    new Response('<kbn-injected-metadata data="..."></kbn-injected-metadata>', { status: 200, headers: { 'content-type': 'text/html' } });
+  const spaEchoingPath: any = async () =>
+    new Response('<!doctype html><html><head><link rel="canonical" href="https://www.reddit.com/app/kibana"></head><body>Reddit</body></html>', {
+      status: 200,
+      headers: { 'content-type': 'text/html' },
+    });
+  assert.ok(await runTemplate(tpl, 'https://app.test', realKibana));
+  assert.equal(await runTemplate(tpl, 'https://app.test', spaEchoingPath), null);
 });
 
 test('phpmyadmin template fires on a real login page, not on a multi-tenant catch-all profile page', async () => {

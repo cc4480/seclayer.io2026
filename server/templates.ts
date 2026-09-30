@@ -895,7 +895,17 @@ const RAW_TEMPLATES: Template[] = [
         path: "/app/kibana",
         matchers: [
           { type: "status", status: [200] },
-          { type: "word", words: ["kbn-injected-metadata", "kibana"], condition: "or" },
+          // Bare "kibana" false-positived on netflix.com/reddit.com during
+          // the 2026-09-28 live-site sweep: it's the literal last path
+          // segment of the request itself, so any SPA catch-all route that
+          // echoes the current URL somewhere in its shell HTML (a canonical
+          // link, og:url meta tag, router state) trivially contains the
+          // substring "kibana" with zero relation to the real product.
+          // "kbn-injected-metadata" is Kibana's actual bootstrap script id —
+          // it only appears in a genuine Kibana app shell — so it's kept
+          // alone, matching the same discipline as the phpMyAdmin/GraphiQL
+          // fixes elsewhere in this file.
+          { type: "word", words: ["kbn-injected-metadata"] },
         ],
         matchersCondition: "and",
       },
@@ -1165,11 +1175,23 @@ const RAW_TEMPLATES: Template[] = [
       {
         path: "/",
         matchers: [
+          // Every phrase here must be actual "unclaimed resource" page COPY,
+          // never a bare provider domain name — a live, properly configured
+          // site can legitimately reference a provider's own domain (e.g. a
+          // <link rel="preconnect" href="https://www.herokucdn.com"> asset
+          // hint), which a plain "herokucdn.com" substring can't tell apart
+          // from the actual dangling-app error page. Confirmed as a false
+          // positive on heroku.com's own real, live homepage during the
+          // 2026-09-28 live-site sweep — removed for that reason.
+          //
+          // Dangling/unclaimed pages are also essentially never served with a
+          // 200: this negative status guard is the general fix, independent
+          // of any one phrase.
+          { type: "status", status: [200], negative: true },
           {
             type: "word",
             words: [
               "There isn't a GitHub Pages site here.",
-              "herokucdn.com",
               "NoSuchBucket",
               "Sorry, this shop is currently unavailable",
               "Fastly error: unknown domain",
