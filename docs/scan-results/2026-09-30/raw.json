@@ -1,0 +1,1957 @@
+{
+ "scannedAt": "2026-09-30T13:27:48.345Z",
+ "results": [
+  {
+   "url": "https://apnews.com",
+   "finalUrl": "https://apnews.com",
+   "responseStatus": 403,
+   "elapsedMs": 5727,
+   "score": 100,
+   "findings": [
+    {
+     "title": "Scan was intercepted by a bot-protection challenge",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The request for this page was answered by Cloudflare's bot-protection layer rather than by the site itself, so what was analysed is the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather than this site, so those findings have been withheld rather than reported against you. THIS IS NOT A CLEAN RESULT: it is an incomplete one, and the score reflects only what could still be observed. Detected by: cf-mitigated response header: challenge."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    }
+   ]
+  },
+  {
+   "url": "https://archive.org",
+   "finalUrl": "https://archive.org",
+   "responseStatus": 200,
+   "elapsedMs": 4243,
+   "score": 80,
+   "findings": [
+    {
+     "title": "Missing X-Frame-Options / Clickjacking Immunity",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No anti-framing instruction (X-Frame-Options or CSP frame-ancestors) was observed on the scanned response. Without it, an attacker can frame the page inside a transparent overlay to hijack clicks. Some sites rely on CSP frame-ancestors instead, so confirm before treating this as absent."
+    },
+    {
+     "title": "Missing X-Content-Type-Options (MIME Sniffing)",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No X-Content-Type-Options: nosniff header was observed on the scanned response. Without it a browser may ignore the declared Content-Type and MIME-sniff the body, which can turn an uploaded or user-controlled file served with the wrong type into executable script. Its absence is a defense-in-depth gap, not itself an exploit."
+    },
+    {
+     "title": "Exposed JavaScript source map (/offshoot_assets/vendor/lit/polyfill-support.js.map)",
+     "severity": "low",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Confirmed by fetching the path and matching the file's signature in the response body — not a status code alone.",
+     "description": "A JavaScript source map (/offshoot_assets/vendor/lit/polyfill-support.js.map) is publicly served. Source maps reconstruct the ORIGINAL, un-minified source of the bundle — including comments, internal structure, file/route names, and logic the minified bundle obscured — which hands a reverse engineer your real code with no effort."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    },
+    {
+     "title": "Verbose Server Framework Signature Leaked",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The attack surface assessment detected visible framework signatures leaked in response headers: Server: nginx/1.31.3. This is a fingerprinting/hardening note, not an exploitable weakness — automated bots use these patterns to locate systems, but the banner itself grants no access."
+    }
+   ]
+  },
+  {
+   "url": "https://european-union.europa.eu",
+   "finalUrl": "https://european-union.europa.eu",
+   "responseStatus": 200,
+   "elapsedMs": 11132,
+   "score": 93,
+   "findings": [
+    {
+     "title": "Missing Content-Security-Policy (CSP)",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No Content-Security-Policy header was observed on the scanned response. CSP is a defense-in-depth control that constrains where scripts and other resources may load from, reducing the blast radius of any cross-site scripting (XSS) flaw. Its absence is not itself an exploitable vulnerability."
+    },
+    {
+     "title": "Application Surface Mapped (10 pages, 9 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 9 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /index_bg?keys&form_build_id&form_id, /index_es?keys&form_build_id&form_id, /index_cs?keys&form_build_id&form_id, /index_da?keys&form_build_id&form_id, /index_et?keys&form_build_id&form_id, /index_de?keys&form_build_id&form_id, /index_en?keys&form_build_id&form_id, /index_el?keys&form_build_id&form_id."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    }
+   ]
+  },
+  {
+   "url": "https://github.com",
+   "finalUrl": "https://github.com",
+   "responseStatus": 200,
+   "elapsedMs": 6883,
+   "score": 100,
+   "findings": [
+    {
+     "title": "Application Surface Mapped (10 pages, 46 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 46 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /signup?source&user_email, /resources/articles?topic, /signup?ref_cta&amp;ref_loc&amp;ref_page&amp;source, /customer-stories?type, /session?authenticity_token&add_account&login&password&webauthn-conditional&javascript-support&webauthn-support&webauthn-iuvpaa-support&return_to&allow_signup&client_id&integration&required_field_03f9&timestamp&timestamp_secret&commit, /signup?source, /login?return_to, /features/copilot/plans?ref_cta&amp;ref_loc&amp;ref_page&amp;cft&"
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    },
+    {
+     "title": "Verbose Server Framework Signature Leaked",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The attack surface assessment detected visible framework signatures leaked in response headers: Server: github.com. This is a fingerprinting/hardening note, not an exploitable weakness — automated bots use these patterns to locate systems, but the banner itself grants no access."
+    }
+   ]
+  },
+  {
+   "url": "https://gitlab.com",
+   "finalUrl": "https://gitlab.com",
+   "responseStatus": 200,
+   "elapsedMs": 13196,
+   "score": 78,
+   "findings": [
+    {
+     "title": "Missing Content-Security-Policy (CSP)",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No Content-Security-Policy header was observed on the scanned response. CSP is a defense-in-depth control that constrains where scripts and other resources may load from, reducing the blast radius of any cross-site scripting (XSS) flaw. Its absence is not itself an exploitable vulnerability."
+    },
+    {
+     "title": "Missing X-Frame-Options / Clickjacking Immunity",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No anti-framing instruction (X-Frame-Options or CSP frame-ancestors) was observed on the scanned response. Without it, an attacker can frame the page inside a transparent overlay to hijack clicks. Some sites rely on CSP frame-ancestors instead, so confirm before treating this as absent."
+    },
+    {
+     "title": "Missing X-Content-Type-Options (MIME Sniffing)",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No X-Content-Type-Options: nosniff header was observed on the scanned response. Without it a browser may ignore the declared Content-Type and MIME-sniff the body, which can turn an uploaded or user-controlled file served with the wrong type into executable script. Its absence is a defense-in-depth gap, not itself an exploit."
+    },
+    {
+     "title": "Application Surface Mapped (10 pages, 3 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 3 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /sales/?contact-topic&amp;entry, /-/trial_registrations/new?glm_source&amp;glm_content, /-/trial_registrations/new?glm_content&amp;glm_source."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    }
+   ]
+  },
+  {
+   "url": "https://google.com",
+   "finalUrl": "https://google.com",
+   "responseStatus": 200,
+   "elapsedMs": 10400,
+   "score": 80,
+   "findings": [
+    {
+     "title": "Missing X-Content-Type-Options (MIME Sniffing)",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No X-Content-Type-Options: nosniff header was observed on the scanned response. Without it a browser may ignore the declared Content-Type and MIME-sniff the body, which can turn an uploaded or user-controlled file served with the wrong type into executable script. Its absence is a defense-in-depth gap, not itself an exploit."
+    },
+    {
+     "title": "Cookie \"__Secure-STRP\" is set without the HttpOnly attribute",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://google.com in this response header (cookie value redacted): \"Set-Cookie: __Secure-STRP=<redacted>; expires=Wed, 30-Sep-2026 13:27:26 GMT; path=/; domain=.google.com; Secure; SameSite=strict\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"__Secure-STRP\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
+    },
+    {
+     "title": "Content-Security-Policy is report-only (not enforced)",
+     "severity": "low",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "A Content-Security-Policy is present but sent as Content-Security-Policy-Report-Only. In that mode the browser reports each violation and still executes the offending script, so the policy provides no protection against cross-site scripting — it only shows what an enforcing policy would have blocked. This is the correct way to trial a policy, and is a problem only if it was meant to be enforcing."
+    },
+    {
+     "title": "Application Surface Mapped (8 pages, 130 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 8 same-origin page(s) and discovered 130 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /search?hl&source&biw&bih&q&btnG&btnI&iflsig&gbv, /advanced_search?hl&amp;authuser, /search?hl&as_q&as_epq&as_oq&as_eq&as_nlo&as_nhi&lr&cr&as_qdr&as_sitesearch&as_occt&as_filetype&as_rights&tbs, /webhp?tab, /preferences?hl, /url?q&amp;opi&amp;sa&amp;ved&amp;usg, /websearch/search?q&from_promoted_search, /url?hl."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    },
+    {
+     "title": "Verbose Server Framework Signature Leaked",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The attack surface assessment detected visible framework signatures leaked in response headers: Server: gws. This is a fingerprinting/hardening note, not an exploitable weakness — automated bots use these patterns to locate systems, but the banner itself grants no access."
+    }
+   ]
+  },
+  {
+   "url": "https://letsencrypt.org",
+   "finalUrl": "https://letsencrypt.org",
+   "responseStatus": 200,
+   "elapsedMs": 5903,
+   "score": 100,
+   "findings": [
+    {
+     "title": "Application Surface Mapped (10 pages, 0 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 0 parameterized endpoint(s); 0 parameter(s) were actively fuzzed."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    },
+    {
+     "title": "Verbose Server Framework Signature Leaked",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The attack surface assessment detected visible framework signatures leaked in response headers: Server: Netlify. This is a fingerprinting/hardening note, not an exploitable weakness — automated bots use these patterns to locate systems, but the banner itself grants no access."
+    }
+   ]
+  },
+  {
+   "url": "https://slack.com",
+   "finalUrl": "https://slack.com",
+   "responseStatus": 200,
+   "elapsedMs": 7054,
+   "score": 63,
+   "findings": [
+    {
+     "title": "Missing Content-Security-Policy (CSP)",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No Content-Security-Policy header was observed on the scanned response. CSP is a defense-in-depth control that constrains where scripts and other resources may load from, reducing the blast radius of any cross-site scripting (XSS) flaw. Its absence is not itself an exploitable vulnerability."
+    },
+    {
+     "title": "Missing X-Content-Type-Options (MIME Sniffing)",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No X-Content-Type-Options: nosniff header was observed on the scanned response. Without it a browser may ignore the declared Content-Type and MIME-sniff the body, which can turn an uploaded or user-controlled file served with the wrong type into executable script. Its absence is a defense-in-depth gap, not itself an exploit."
+    },
+    {
+     "title": "Cookie \"utm\" is set without the HttpOnly attribute",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://slack.com in this response header (cookie value redacted): \"Set-Cookie: utm=<redacted>; expires=Wed, 14-Oct-2026 13:22:42 GMT; Max-Age=1209600; path=/; domain=.slack.com; secure; SameSite=None\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"utm\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
+    },
+    {
+     "title": "Cookie \"b\" is set without the HttpOnly attribute",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://slack.com in this response header (cookie value redacted): \"Set-Cookie: b=<redacted>; expires=Tue, 30-Sep-2036 13:22:42 GMT; Max-Age=315619200; path=/; domain=.slack.com; secure; SameSite=None\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"b\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
+    },
+    {
+     "title": "Cookie \"x\" is set without the HttpOnly attribute",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://slack.com in this response header (cookie value redacted): \"Set-Cookie: x=<redacted>; expires=Wed, 30-Sep-2026 13:37:42 GMT; Max-Age=900; path=/; domain=.slack.com; secure; SameSite=None\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"x\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
+    },
+    {
+     "title": "Application Surface Mapped (10 pages, 23 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 23 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /get-started?entry_point, /mweb-signin-start?dest, /contact-sales?id, /get-started?id&amp;entry_point, /mweb-signin-start?id&amp;dest, /blog/news/salesforce-channels-new-innovations-from-slack?from, /blog/productivity/stay-informed-aligned-slack?from, /blog/collaboration/slack-essentials-organize-your-work-and-conversations?from."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    },
+    {
+     "title": "Verbose Server Framework Signature Leaked",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The attack surface assessment detected visible framework signatures leaked in response headers: Server: Apache. This is a fingerprinting/hardening note, not an exploitable weakness — automated bots use these patterns to locate systems, but the banner itself grants no access."
+    }
+   ]
+  },
+  {
+   "url": "https://stackoverflow.com",
+   "finalUrl": "https://stackoverflow.com",
+   "responseStatus": 403,
+   "elapsedMs": 4500,
+   "score": 100,
+   "findings": [
+    {
+     "title": "Scan was intercepted by a bot-protection challenge",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The request for this page was answered by Cloudflare's bot-protection layer rather than by the site itself, so what was analysed is the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather than this site, so those findings have been withheld rather than reported against you. THIS IS NOT A CLEAN RESULT: it is an incomplete one, and the score reflects only what could still be observed. Detected by: cf-mitigated response header: challenge."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    }
+   ]
+  },
+  {
+   "url": "https://stripe.com",
+   "finalUrl": "https://stripe.com",
+   "responseStatus": 200,
+   "elapsedMs": 9140,
+   "score": 93,
+   "findings": [
+    {
+     "title": "Cookie \"cid\" is set without the HttpOnly attribute",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://stripe.com in this response header (cookie value redacted): \"Set-Cookie: cid=<redacted>; Path=/; Domain=stripe.com; Max-Age=7776000; Secure; SameSite=Lax\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"cid\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
+    },
+    {
+     "title": "Application Surface Mapped (10 pages, 4 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 4 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /sessions/2026?utm_medium&amp;utm_source&amp;utm_campaign&amp;utm_content&amp;utm_term, /lp/vertical-saas-benchmark-2025?utm_medium&amp;utm_source&amp;utm_campaign&amp;utm_content&amp;utm_term, /sessions/2026?utm_medium&utm_source&utm_campaign&utm_content&utm_term, /contact/sales?email."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    },
+    {
+     "title": "Verbose Server Framework Signature Leaked",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The attack surface assessment detected visible framework signatures leaked in response headers: Server: nginx. This is a fingerprinting/hardening note, not an exploitable weakness — automated bots use these patterns to locate systems, but the banner itself grants no access."
+    }
+   ]
+  },
+  {
+   "url": "https://vercel.com",
+   "finalUrl": "https://vercel.com",
+   "responseStatus": 200,
+   "elapsedMs": 18886,
+   "score": 73,
+   "findings": [
+    {
+     "title": "Cookie \"_v-consent\" is set without the HttpOnly attribute",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://vercel.com in this response header (cookie value redacted): \"Set-Cookie: _v-consent=<redacted>; Path=/; Expires=Thu, 30 Sep 2027 13:23:03 GMT; Max-Age=31536000; Domain=.vercel.com; Secure; SameSite=lax\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"_v-consent\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
+    },
+    {
+     "title": "Cookie \"_v-visitor-id\" is set without the HttpOnly attribute",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://vercel.com in this response header (cookie value redacted): \"Set-Cookie: _v-visitor-id=<redacted>; Path=/; Expires=Tue, 29 Dec 2026 13:23:03 GMT; Max-Age=7776000; Domain=.vercel.com; Secure; SameSite=lax\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"_v-visitor-id\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
+    },
+    {
+     "title": "Cookie \"_v-visitor-id-renewed\" is set without the HttpOnly attribute",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://vercel.com in this response header (cookie value redacted): \"Set-Cookie: _v-visitor-id-renewed=<redacted>; Path=/; Expires=Thu, 01 Oct 2026 13:23:03 GMT; Max-Age=86400; Domain=.vercel.com; Secure; SameSite=lax\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"_v-visitor-id-renewed\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
+    },
+    {
+     "title": "OpenAPI/Swagger Spec Exposed",
+     "severity": "low",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Confirmed by fetching the path and matching the file's signature in the response body — not a status code alone.",
+     "description": "A machine-readable OpenAPI/Swagger specification is publicly reachable, fully documenting the API surface for attackers. (Confirmed at /openapi.json.)"
+    },
+    {
+     "title": "Application Surface Mapped (10 pages, 5 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 5 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /api/www/avatar/?u&s, /ship?utm_campaign&amp;utm_source&amp;utm_medium, /signup?next, /d?to&amp;title, /ai-gateway/models?promo."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    },
+    {
+     "title": "Verbose Server Framework Signature Leaked",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The attack surface assessment detected visible framework signatures leaked in response headers: Server: Vercel, X-Powered-By: Next.js, Payload. This is a fingerprinting/hardening note, not an exploitable weakness — automated bots use these patterns to locate systems, but the banner itself grants no access."
+    }
+   ]
+  },
+  {
+   "url": "https://www.amazon.co.uk",
+   "finalUrl": "https://www.amazon.co.uk",
+   "responseStatus": 202,
+   "elapsedMs": 8173,
+   "score": 100,
+   "findings": [
+    {
+     "title": "Scan was intercepted by a bot-protection challenge",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The request for this page was answered by AWS WAF's bot-protection layer rather than by the site itself, so what was analysed is the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather than this site, so those findings have been withheld rather than reported against you. THIS IS NOT A CLEAN RESULT: it is an incomplete one, and the score reflects only what could still be observed. Detected by: x-amzn-waf-action response header: challenge."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    }
+   ]
+  },
+  {
+   "url": "https://www.apple.com",
+   "finalUrl": "https://www.apple.com",
+   "responseStatus": 200,
+   "elapsedMs": 8726,
+   "score": 100,
+   "findings": [
+    {
+     "title": "Application Surface Mapped (10 pages, 9 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 9 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /us/search?src&type&page&locale, /mac/?focus, /applecare/?filter, /search?src&type&page&locale, /today/event/spotlight-apple-intelligence?cid, /today/calendar?sessions&amp;topics&amp;cid, /ipad/?focus, /retail/instore-shopping-session/session-selection/?topic."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    },
+    {
+     "title": "Verbose Server Framework Signature Leaked",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The attack surface assessment detected visible framework signatures leaked in response headers: Server: Apple. This is a fingerprinting/hardening note, not an exploitable weakness — automated bots use these patterns to locate systems, but the banner itself grants no access."
+    }
+   ]
+  },
+  {
+   "url": "https://www.bbc.co.uk",
+   "finalUrl": "https://www.bbc.co.uk",
+   "responseStatus": 200,
+   "elapsedMs": 3867,
+   "score": 100,
+   "findings": [
+    {
+     "title": "Application Surface Mapped (10 pages, 38 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 38 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /iplayer/episodes/m002csng/watch/p0p9m2pj?at_mid&amp;at_campaign&amp;at_medium&amp;at_campaign_type&amp;at_nation&amp;at_audience_id&amp;at_product&amp;at_brand&amp;at_ptr_name&amp;at_ptr_type&amp;at_format&amp;at_objective&amp;at_link_title&amp;at_bbc_team, /iplayer/episode/m002qkp3?at_mid&amp;at_campaign&amp;at_medium&amp;at_campaign_type&amp;at_nation&amp;at_audience_id&amp;at_product&amp;at_brand&amp;at_ptr_name&amp;at_ptr_type&amp;at_format&amp;at_objective"
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    },
+    {
+     "title": "Verbose Server Framework Signature Leaked",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The attack surface assessment detected visible framework signatures leaked in response headers: Server: BBC-GTM. This is a fingerprinting/hardening note, not an exploitable weakness — automated bots use these patterns to locate systems, but the banner itself grants no access."
+    }
+   ]
+  },
+  {
+   "url": "https://www.cloudflare.com",
+   "finalUrl": "https://www.cloudflare.com",
+   "responseStatus": 200,
+   "elapsedMs": 10870,
+   "score": 90,
+   "findings": [
+    {
+     "title": "Exposed JavaScript source maps (3 files)",
+     "severity": "low",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Confirmed by fetching the path and matching the file's signature in the response body — not a status code alone.",
+     "description": "3 JavaScript source maps are publicly served (/_connect/page.V2R8AmkL.js.map, /_connect/Globe.astro_astro_type_script_index_0_lang.BWSC6q3J.js.map, /_connect/StripeMorphHero.astro_astro_type_script_index_0_lang.CKYLECMN.js.map). Source maps reconstruct the ORIGINAL, un-minified source of each bundle — including comments, internal structure, file/route names, and logic the minified bundle obscured — which hands a reverse engineer your real code with no effort."
+    },
+    {
+     "title": "OpenAPI/Swagger Spec Exposed",
+     "severity": "low",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Confirmed by fetching the path and matching the file's signature in the response body — not a status code alone.",
+     "description": "A machine-readable OpenAPI/Swagger specification is publicly reachable, fully documenting the API surface for attackers. (Confirmed at /openapi.json.)"
+    },
+    {
+     "title": "Application Surface Mapped (10 pages, 0 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 0 parameterized endpoint(s); 0 parameter(s) were actively fuzzed."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    }
+   ]
+  },
+  {
+   "url": "https://www.digitalocean.com",
+   "finalUrl": "https://www.digitalocean.com",
+   "responseStatus": 200,
+   "elapsedMs": 13049,
+   "score": 85,
+   "findings": [
+    {
+     "title": "Missing Strict-Transport-Security (HSTS) Policy",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A02:2021 – Cryptographic Failures",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No HTTP Strict-Transport-Security (HSTS) header was observed on the scanned response. HSTS instructs browsers to only ever connect over HTTPS, mitigating protocol-downgrade and SSL-stripping attacks. Note that large sites sometimes serve this header only on specific routes, so confirm against a browser before treating it as absent."
+    },
+    {
+     "title": "Missing X-Content-Type-Options (MIME Sniffing)",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No X-Content-Type-Options: nosniff header was observed on the scanned response. Without it a browser may ignore the declared Content-Type and MIME-sniff the body, which can turn an uploaded or user-controlled file served with the wrong type into executable script. Its absence is a defense-in-depth gap, not itself an exploit."
+    },
+    {
+     "title": "Application Surface Mapped (10 pages, 2 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 2 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /company/contact/sales?referrer, /careers/open-roles?query."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    },
+    {
+     "title": "Verbose Server Framework Signature Leaked",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The attack surface assessment detected visible framework signatures leaked in response headers: X-Powered-By: Next.js. This is a fingerprinting/hardening note, not an exploitable weakness — automated bots use these patterns to locate systems, but the banner itself grants no access."
+    }
+   ]
+  },
+  {
+   "url": "https://www.dropbox.com",
+   "finalUrl": "https://www.dropbox.com",
+   "responseStatus": 200,
+   "elapsedMs": 8369,
+   "score": 95,
+   "findings": [
+    {
+     "title": "TLS Certificate Expiring Soon",
+     "severity": "low",
+     "category": "EASM",
+     "owasp": "A02:2021 – Cryptographic Failures",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Observed from the target's response headers and TLS state.",
+     "description": "The TLS certificate expires in 14 day(s) (valid until Wed, 14 Oct 2026 23:59:59 GMT). If it lapses, browsers will block the site with a security warning."
+    },
+    {
+     "title": "Application Surface Mapped (10 pages, 2 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 2 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /mobile?trigger, /plans?trigger."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    },
+    {
+     "title": "Verbose Server Framework Signature Leaked",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The attack surface assessment detected visible framework signatures leaked in response headers: Server: envoy. This is a fingerprinting/hardening note, not an exploitable weakness — automated bots use these patterns to locate systems, but the banner itself grants no access."
+    }
+   ]
+  },
+  {
+   "url": "https://www.ebay.com",
+   "finalUrl": "https://www.ebay.com",
+   "responseStatus": 403,
+   "elapsedMs": 10748,
+   "score": 100,
+   "findings": [
+    {
+     "title": "Scan was intercepted by a bot-protection challenge",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The request for this page was answered by an edge bot-protection layer rather than by the site itself, so what was analysed is the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather than this site, so those findings have been withheld rather than reported against you. THIS IS NOT A CLEAN RESULT: it is an incomplete one, and the score reflects only what could still be observed. Detected by: HTTP 403 with a 1829-byte body."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    }
+   ]
+  },
+  {
+   "url": "https://www.etsy.com",
+   "finalUrl": "https://www.etsy.com",
+   "responseStatus": 403,
+   "elapsedMs": 4823,
+   "score": 100,
+   "findings": [
+    {
+     "title": "Scan was intercepted by a bot-protection challenge",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The request for this page was answered by DataDome's bot-protection layer rather than by the site itself, so what was analysed is the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather than this site, so those findings have been withheld rather than reported against you. THIS IS NOT A CLEAN RESULT: it is an incomplete one, and the score reflects only what could still be observed. Detected by: DataDome captcha delivery."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    }
+   ]
+  },
+  {
+   "url": "https://www.fastly.com",
+   "finalUrl": "https://www.fastly.com",
+   "responseStatus": 200,
+   "elapsedMs": 11229,
+   "score": 68,
+   "findings": [
+    {
+     "title": "Missing Content-Security-Policy (CSP)",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No Content-Security-Policy header was observed on the scanned response. CSP is a defense-in-depth control that constrains where scripts and other resources may load from, reducing the blast radius of any cross-site scripting (XSS) flaw. Its absence is not itself an exploitable vulnerability."
+    },
+    {
+     "title": "Cookie \"ff_revamp\" is set without the HttpOnly attribute",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://www.fastly.com in this response header (cookie value redacted): \"Set-Cookie: ff_revamp=<redacted>; domain=.fastly.com; path=/; max-age=2592000; SameSite=Lax; Secure\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"ff_revamp\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
+    },
+    {
+     "title": "Cookie \"_fs_ch_st_FSBmUei20MqUiJb9\" is set without the Secure attribute over HTTPS",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://www.fastly.com in this response header (cookie value redacted): \"Set-Cookie: _fs_ch_st_FSBmUei20MqUiJb9=<redacted>; Max-Age=10; HttpOnly; Path=/\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"_fs_ch_st_FSBmUei20MqUiJb9\" is set without the Secure attribute over HTTPS. A cookie without the Secure attribute can be transmitted over an unencrypted connection, where a network attacker could intercept it. If this cookie carries session or authentication state, that exposes the session to hijacking."
+    },
+    {
+     "title": "TLS Certificate Expiring Soon",
+     "severity": "low",
+     "category": "EASM",
+     "owasp": "A02:2021 – Cryptographic Failures",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Observed from the target's response headers and TLS state.",
+     "description": "The TLS certificate expires in 14 day(s) (valid until Wed, 14 Oct 2026 18:37:49 GMT). If it lapses, browsers will block the site with a security warning."
+    },
+    {
+     "title": "Exposed JavaScript source maps (6 files)",
+     "severity": "low",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Confirmed by fetching the path and matching the file's signature in the response body — not a status code alone.",
+     "description": "6 JavaScript source maps are publicly served (/_astro/page.BJmh16QS.js.map, /_astro/SearchCombobox.astro_astro_type_script_index_0_lang.D96aOoXx.js.map, /_astro/Search.astro_astro_type_script_index_0_lang.CF7fAoXK.js.map, /_astro/DesktopNav.astro_astro_type_script_index_0_lang.CYShvP0P.js.map, /_astro/CardCarousel.astro_astro_type_script_index_0_lang.c9HIPXD9.js.map, /_astro/Layout.astro_astro_type_script_index_0_lang.CJjzvWcX.js.map). Source maps reconstruct the ORIGINAL, un-minified source of each bundle — including comments, internal structure, file/route names, and logic the minified bundl"
+    },
+    {
+     "title": "Application Surface Mapped (10 pages, 1 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 1 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /request-custom-pricing?tier."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    },
+    {
+     "title": "Verbose Server Framework Signature Leaked",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The attack surface assessment detected visible framework signatures leaked in response headers: Server: Artisanal bits. This is a fingerprinting/hardening note, not an exploitable weakness — automated bots use these patterns to locate systems, but the banner itself grants no access."
+    }
+   ]
+  },
+  {
+   "url": "https://www.figma.com",
+   "finalUrl": "https://www.figma.com",
+   "responseStatus": 200,
+   "elapsedMs": 13560,
+   "score": 100,
+   "findings": [
+    {
+     "title": "Application Surface Mapped (10 pages, 2 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 2 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /?toMakePrompt, /community/file/1650930561067592795/climate-dashboard?q_id."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    }
+   ]
+  },
+  {
+   "url": "https://www.gov.uk",
+   "finalUrl": "https://www.gov.uk",
+   "responseStatus": 200,
+   "elapsedMs": 21952,
+   "score": 100,
+   "findings": [
+    {
+     "title": "Application Surface Mapped (10 pages, 3 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 3 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /search/all?keywords, /contact/govuk/problem_reports?url&giraffe&what_doing&what_wrong, /help/cookies?cookies-usage&cookies-campaigns&cookies-settings."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    },
+    {
+     "title": "Verbose Server Framework Signature Leaked",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The attack surface assessment detected visible framework signatures leaked in response headers: Server: nginx. This is a fingerprinting/hardening note, not an exploitable weakness — automated bots use these patterns to locate systems, but the banner itself grants no access."
+    }
+   ]
+  },
+  {
+   "url": "https://www.linkedin.com",
+   "finalUrl": "https://www.linkedin.com",
+   "responseStatus": 200,
+   "elapsedMs": 7023,
+   "score": 70,
+   "findings": [
+    {
+     "title": "Cookie \"JSESSIONID\" is set without the HttpOnly attribute",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Observed on https://www.linkedin.com in this response header (cookie value redacted): \"Set-Cookie: JSESSIONID=<redacted>; SameSite=None; Path=/; Domain=.www.linkedin.com; Secure\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"JSESSIONID\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
+    },
+    {
+     "title": "Cookie \"trkCode\" is set without the Secure attribute over HTTPS",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://www.linkedin.com in this response header (cookie value redacted): \"Set-Cookie: trkCode=<redacted>; Max-Age=5\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"trkCode\" is set without the Secure attribute over HTTPS. A cookie without the Secure attribute can be transmitted over an unencrypted connection, where a network attacker could intercept it. If this cookie carries session or authentication state, that exposes the session to hijacking."
+    },
+    {
+     "title": "Cookie \"trkCode\" is set without the HttpOnly attribute",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://www.linkedin.com in this response header (cookie value redacted): \"Set-Cookie: trkCode=<redacted>; Max-Age=5\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"trkCode\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
+    },
+    {
+     "title": "Application Surface Mapped (10 pages, 245 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 245 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /uas/login-submit?loginCsrfParam&trk, /legal/user-agreement?trk, /legal/privacy-policy?trk, /legal/cookie-policy?trk, /?trk, /top-content?trk, /pub/dir/+/+?trk, /learning/search?trk."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    }
+   ]
+  },
+  {
+   "url": "https://www.mapbox.com",
+   "finalUrl": "https://www.mapbox.com",
+   "responseStatus": 200,
+   "elapsedMs": 8906,
+   "score": 100,
+   "findings": [
+    {
+     "title": "Application Surface Mapped (10 pages, 2 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 2 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /contact?page, /signup/?page."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    }
+   ]
+  },
+  {
+   "url": "https://www.microsoft.com",
+   "finalUrl": "https://www.microsoft.com",
+   "responseStatus": 200,
+   "elapsedMs": 23030,
+   "score": 60,
+   "findings": [
+    {
+     "title": "Missing Content-Security-Policy (CSP)",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No Content-Security-Policy header was observed on the scanned response. CSP is a defense-in-depth control that constrains where scripts and other resources may load from, reducing the blast radius of any cross-site scripting (XSS) flaw. Its absence is not itself an exploitable vulnerability."
+    },
+    {
+     "title": "Missing X-Frame-Options / Clickjacking Immunity",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No anti-framing instruction (X-Frame-Options or CSP frame-ancestors) was observed on the scanned response. Without it, an attacker can frame the page inside a transparent overlay to hijack clicks. Some sites rely on CSP frame-ancestors instead, so confirm before treating this as absent."
+    },
+    {
+     "title": "Missing X-Content-Type-Options (MIME Sniffing)",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No X-Content-Type-Options: nosniff header was observed on the scanned response. Without it a browser may ignore the declared Content-Type and MIME-sniff the body, which can turn an uploaded or user-controlled file served with the wrong type into executable script. Its absence is a defense-in-depth gap, not itself an exploit."
+    },
+    {
+     "title": "Cookie \"CAS_PROGRAM\" is set without the HttpOnly attribute",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://www.microsoft.com in this response header (cookie value redacted): \"Set-Cookie: CAS_PROGRAM=<redacted>; expires=Wed, 30-Sep-2026 13:25:41 GMT; path=/; secure; SameSite=None\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"CAS_PROGRAM\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
+    },
+    {
+     "title": "Cookie \"bStore\" is set without the Secure attribute over HTTPS",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://www.microsoft.com in this response header (cookie value redacted): \"Set-Cookie: bStore=<redacted>; expires=Wed, 30-Sep-2026 13:25:48 GMT\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"bStore\" is set without the Secure attribute over HTTPS. A cookie without the Secure attribute can be transmitted over an unencrypted connection, where a network attacker could intercept it. If this cookie carries session or authentication state, that exposes the session to hijacking."
+    },
+    {
+     "title": "Cookie \"bStore\" is set without the HttpOnly attribute",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://www.microsoft.com in this response header (cookie value redacted): \"Set-Cookie: bStore=<redacted>; expires=Wed, 30-Sep-2026 13:25:48 GMT\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"bStore\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
+    },
+    {
+     "title": "Application Surface Mapped (4 pages, 37 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 4 same-origin page(s) and discovered 37 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /en-us/store/b/sale?icid, /en-us/store/b/pc?icid, /en-us/store/b/xbox?icid, /en-us/store/b/accessories?icid, /en-us/store/b/virtualreality?icid, /en-us/store/b/xboxgames?icid, /en-us/ai?icid, /en-us/store/b/business?icid."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    }
+   ]
+  },
+  {
+   "url": "https://www.mozilla.org",
+   "finalUrl": "https://www.mozilla.org",
+   "responseStatus": 200,
+   "elapsedMs": 9871,
+   "score": 100,
+   "findings": [
+    {
+     "title": "Application Surface Mapped (10 pages, 11 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 11 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /?lang, /en-US/?lang, /en-US/privacy/websites/cookie-settings/?cookie-radio-preference&cookie-radio-analytics, /en-US/privacy/websites/cookie-settings/?lang, /en-US/products/?lang, /en-US/products/vpn/?lang, /en-US/products/monitor/?lang, /en-US/about/?lang."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    },
+    {
+     "title": "Verbose Server Framework Signature Leaked",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The attack surface assessment detected visible framework signatures leaked in response headers: Server: granian. This is a fingerprinting/hardening note, not an exploitable weakness — automated bots use these patterns to locate systems, but the banner itself grants no access."
+    }
+   ]
+  },
+  {
+   "url": "https://www.nasa.gov",
+   "finalUrl": "https://www.nasa.gov",
+   "responseStatus": 200,
+   "elapsedMs": 13589,
+   "score": 85,
+   "findings": [
+    {
+     "title": "Missing Content-Security-Policy (CSP)",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No Content-Security-Policy header was observed on the scanned response. CSP is a defense-in-depth control that constrains where scripts and other resources may load from, reducing the blast radius of any cross-site scripting (XSS) flaw. Its absence is not itself an exploitable vulnerability."
+    },
+    {
+     "title": "Missing X-Content-Type-Options (MIME Sniffing)",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No X-Content-Type-Options: nosniff header was observed on the scanned response. Without it a browser may ignore the declared Content-Type and MIME-sniff the body, which can turn an uploaded or user-controlled file served with the wrong type into executable script. Its absence is a defense-in-depth gap, not itself an exploit."
+    },
+    {
+     "title": "Application Surface Mapped (10 pages, 12 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 12 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /?search, /?ak_hp_textarea&ak_js&input_1&gform_ajax&gform_submission_method&gform_theme&gform_style_settings&is_submit_117&gform_submit&gform_currency&gform_unique_id&state_117&gform_target_page_number_117&gform_source_page_number_117&gform_field_values, /learning-resources/search/?terms, /news/?ak_hp_textarea&ak_js&input_1&gform_ajax&gform_submission_method&gform_theme&gform_style_settings&is_submit_117&gform_submit&gform_currency&gform_unique_id&state_117&gfor"
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    },
+    {
+     "title": "Verbose Server Framework Signature Leaked",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The attack surface assessment detected visible framework signatures leaked in response headers: Server: nginx. This is a fingerprinting/hardening note, not an exploitable weakness — automated bots use these patterns to locate systems, but the banner itself grants no access."
+    }
+   ]
+  },
+  {
+   "url": "https://www.netlify.com",
+   "finalUrl": "https://www.netlify.com",
+   "responseStatus": 200,
+   "elapsedMs": 5491,
+   "score": 73,
+   "findings": [
+    {
+     "title": "Missing Content-Security-Policy (CSP)",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No Content-Security-Policy header was observed on the scanned response. CSP is a defense-in-depth control that constrains where scripts and other resources may load from, reducing the blast radius of any cross-site scripting (XSS) flaw. Its absence is not itself an exploitable vulnerability."
+    },
+    {
+     "title": "Missing X-Frame-Options / Clickjacking Immunity",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No anti-framing instruction (X-Frame-Options or CSP frame-ancestors) was observed on the scanned response. Without it, an attacker can frame the page inside a transparent overlay to hijack clicks. Some sites rely on CSP frame-ancestors instead, so confirm before treating this as absent."
+    },
+    {
+     "title": "Missing X-Content-Type-Options (MIME Sniffing)",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No X-Content-Type-Options: nosniff header was observed on the scanned response. Without it a browser may ignore the declared Content-Type and MIME-sniff the body, which can turn an uploaded or user-controlled file served with the wrong type into executable script. Its absence is a defense-in-depth gap, not itself an exploit."
+    },
+    {
+     "title": "OpenAPI/Swagger Spec Exposed",
+     "severity": "low",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Confirmed by fetching the path and matching the file's signature in the response body — not a status code alone.",
+     "description": "A machine-readable OpenAPI/Swagger specification is publicly reachable, fully documenting the API surface for attackers. (Confirmed at /openapi.json.)"
+    },
+    {
+     "title": "Application Surface Mapped (10 pages, 3 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 3 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /thanks-for-signing-up/?email&utm_campaign&utm_content&utm_medium&utm_source&utm_term&hubspotformid&hubspotutk, /enterprise/contact/?attr&ref&id, /contact/sales?attr."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    },
+    {
+     "title": "Verbose Server Framework Signature Leaked",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The attack surface assessment detected visible framework signatures leaked in response headers: Server: Netlify. This is a fingerprinting/hardening note, not an exploitable weakness — automated bots use these patterns to locate systems, but the banner itself grants no access."
+    }
+   ]
+  },
+  {
+   "url": "https://www.notion.so",
+   "finalUrl": "https://www.notion.so",
+   "responseStatus": 200,
+   "elapsedMs": 9956,
+   "score": 63,
+   "findings": [
+    {
+     "title": "Missing X-Content-Type-Options (MIME Sniffing)",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No X-Content-Type-Options: nosniff header was observed on the scanned response. Without it a browser may ignore the declared Content-Type and MIME-sniff the body, which can turn an uploaded or user-controlled file served with the wrong type into executable script. Its absence is a defense-in-depth gap, not itself an exploit."
+    },
+    {
+     "title": "Cookie \"notion_browser_id\" is set without the Secure attribute over HTTPS",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://www.notion.so in this response header (cookie value redacted): \"Set-Cookie: notion_browser_id=<redacted>; Path=/; Expires=Thu, 30 Sep 2027 13:26:26 GMT; Domain=.notion.com\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"notion_browser_id\" is set without the Secure attribute over HTTPS. A cookie without the Secure attribute can be transmitted over an unencrypted connection, where a network attacker could intercept it. If this cookie carries session or authentication state, that exposes the session to hijacking."
+    },
+    {
+     "title": "Cookie \"notion_browser_id\" is set without the HttpOnly attribute",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://www.notion.so in this response header (cookie value redacted): \"Set-Cookie: notion_browser_id=<redacted>; Path=/; Expires=Thu, 30 Sep 2027 13:26:26 GMT; Domain=.notion.com\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"notion_browser_id\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
+    },
+    {
+     "title": "Cookie \"notion_check_cookie_consent\" is set without the Secure attribute over HTTPS",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://www.notion.so in this response header (cookie value redacted): \"Set-Cookie: notion_check_cookie_consent=<redacted>; Path=/; Expires=Thu, 01 Oct 2026 13:26:26 GMT; Domain=.notion.com\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"notion_check_cookie_consent\" is set without the Secure attribute over HTTPS. A cookie without the Secure attribute can be transmitted over an unencrypted connection, where a network attacker could intercept it. If this cookie carries session or authentication state, that exposes the session to hijacking."
+    },
+    {
+     "title": "Cookie \"notion_check_cookie_consent\" is set without the HttpOnly attribute",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://www.notion.so in this response header (cookie value redacted): \"Set-Cookie: notion_check_cookie_consent=<redacted>; Path=/; Expires=Thu, 01 Oct 2026 13:26:26 GMT; Domain=.notion.com\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"notion_check_cookie_consent\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
+    },
+    {
+     "title": "Application Surface Mapped (10 pages, 6 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 6 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /product/ai/use-cases?type, /signup?target, /help/notion-ai-security-practices?_gl, /signup?from&amp;pathname&amp;tid, /connections?query, /connections?page."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    },
+    {
+     "title": "Verbose Server Framework Signature Leaked",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The attack surface assessment detected visible framework signatures leaked in response headers: X-Powered-By: Next.js. This is a fingerprinting/hardening note, not an exploitable weakness — automated bots use these patterns to locate systems, but the banner itself grants no access."
+    }
+   ]
+  },
+  {
+   "url": "https://www.npmjs.com",
+   "finalUrl": "https://www.npmjs.com",
+   "responseStatus": 403,
+   "elapsedMs": 4988,
+   "score": 100,
+   "findings": [
+    {
+     "title": "Scan was intercepted by a bot-protection challenge",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The request for this page was answered by Cloudflare's bot-protection layer rather than by the site itself, so what was analysed is the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather than this site, so those findings have been withheld rather than reported against you. THIS IS NOT A CLEAN RESULT: it is an incomplete one, and the score reflects only what could still be observed. Detected by: cf-mitigated response header: challenge."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    }
+   ]
+  },
+  {
+   "url": "https://www.nytimes.com",
+   "finalUrl": "https://www.nytimes.com",
+   "responseStatus": 403,
+   "elapsedMs": 8826,
+   "score": 100,
+   "findings": [
+    {
+     "title": "Scan was intercepted by a bot-protection challenge",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The request for this page was answered by DataDome's bot-protection layer rather than by the site itself, so what was analysed is the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather than this site, so those findings have been withheld rather than reported against you. THIS IS NOT A CLEAN RESULT: it is an incomplete one, and the score reflects only what could still be observed. Detected by: DataDome captcha delivery."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    }
+   ]
+  },
+  {
+   "url": "https://www.paypal.com",
+   "finalUrl": "https://www.paypal.com",
+   "responseStatus": 200,
+   "elapsedMs": 23384,
+   "score": 93,
+   "findings": [
+    {
+     "title": "Cookie \"ts_c\" is set without the HttpOnly attribute",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://www.paypal.com in this response header (cookie value redacted): \"Set-Cookie: ts_c=<redacted>; Path=/; Domain=paypal.com; Expires=Sat, 29 Sep 2029 13:26:50 GMT; Secure\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"ts_c\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
+    },
+    {
+     "title": "Application Surface Mapped (10 pages, 85 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 85 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /us/home?locale.x, /us/digital-wallet/how-paypal-works?locale.x, /us/digital-wallet/ways-to-pay?locale.x, /us/digital-wallet/ways-to-pay/buy-now-pay-later?locale.x, /us/digital-wallet/rewards?locale.x, /us/digital-wallet/ways-to-pay/credit-services?locale.x, /us/digital-wallet/manage-money/paypal-debit-card?locale.x, /us/digital-wallet/ways-to-pay/checkout-with-paypal?locale.x."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    }
+   ]
+  },
+  {
+   "url": "https://www.reddit.com",
+   "finalUrl": "https://www.reddit.com",
+   "responseStatus": 200,
+   "elapsedMs": 5907,
+   "score": 93,
+   "findings": [
+    {
+     "title": "Cookie \"edgebucket\" is set without the HttpOnly attribute",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://www.reddit.com in this response header (cookie value redacted): \"Set-Cookie: edgebucket=<redacted>; Domain=reddit.com; Max-Age=63071999; Path=/;  secure\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"edgebucket\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
+    },
+    {
+     "title": "Application Surface Mapped (1 pages, 1 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 1 same-origin page(s) and discovered 1 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /?solution&js_challenge&jsc_token&jsc_orig_r."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    },
+    {
+     "title": "Verbose Server Framework Signature Leaked",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The attack surface assessment detected visible framework signatures leaked in response headers: Server: snooserv. This is a fingerprinting/hardening note, not an exploitable weakness — automated bots use these patterns to locate systems, but the banner itself grants no access."
+    }
+   ]
+  },
+  {
+   "url": "https://www.reuters.com",
+   "finalUrl": "https://www.reuters.com",
+   "responseStatus": 401,
+   "elapsedMs": 3534,
+   "score": 100,
+   "findings": [
+    {
+     "title": "Scan was intercepted by a bot-protection challenge",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The request for this page was answered by DataDome's bot-protection layer rather than by the site itself, so what was analysed is the challenge page. Every check that reads the response — security headers, cookies, Content-Security-Policy, exposed secrets, detected libraries, exposed paths — would have described that interstitial rather than this site, so those findings have been withheld rather than reported against you. THIS IS NOT A CLEAN RESULT: it is an incomplete one, and the score reflects only what could still be observed. Detected by: DataDome captcha delivery."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    }
+   ]
+  },
+  {
+   "url": "https://www.shopify.com",
+   "finalUrl": "https://www.shopify.com",
+   "responseStatus": 200,
+   "elapsedMs": 7449,
+   "score": 85,
+   "findings": [
+    {
+     "title": "Missing Content-Security-Policy (CSP)",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No Content-Security-Policy header was observed on the scanned response. CSP is a defense-in-depth control that constrains where scripts and other resources may load from, reducing the blast radius of any cross-site scripting (XSS) flaw. Its absence is not itself an exploitable vulnerability."
+    },
+    {
+     "title": "Missing X-Frame-Options / Clickjacking Immunity",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No anti-framing instruction (X-Frame-Options or CSP frame-ancestors) was observed on the scanned response. Without it, an attacker can frame the page inside a transparent overlay to hijack clicks. Some sites rely on CSP frame-ancestors instead, so confirm before treating this as absent."
+    },
+    {
+     "title": "Application Surface Mapped (10 pages, 633 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 633 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /editions/spring2026?utm_source&amp;utm_medium&amp;utm_campaign&amp;utm_content, /login?ui_locales, /?country&amp;lang, /ar?country&amp;lang, /au?country&amp;lang, /at?country&amp;lang, /by?country&amp;lang, /be?country&amp;lang."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    }
+   ]
+  },
+  {
+   "url": "https://www.theguardian.com",
+   "finalUrl": "https://www.theguardian.com",
+   "responseStatus": 200,
+   "elapsedMs": 8772,
+   "score": 70,
+   "findings": [
+    {
+     "title": "Cookie \"gu_client_ab_tests\" is set without the Secure attribute over HTTPS",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://www.theguardian.com in this response header (cookie value redacted): \"Set-Cookie: gu_client_ab_tests=<redacted>; path=/; max-age=0\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"gu_client_ab_tests\" is set without the Secure attribute over HTTPS. A cookie without the Secure attribute can be transmitted over an unencrypted connection, where a network attacker could intercept it. If this cookie carries session or authentication state, that exposes the session to hijacking."
+    },
+    {
+     "title": "Cookie \"gu_client_ab_tests\" is set without the HttpOnly attribute",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://www.theguardian.com in this response header (cookie value redacted): \"Set-Cookie: gu_client_ab_tests=<redacted>; path=/; max-age=2592000; domain=.theguardian.com; Secure\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"gu_client_ab_tests\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
+    },
+    {
+     "title": "Cookie \"gu_v2_mvt_id\" is set without the Secure attribute over HTTPS",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://www.theguardian.com in this response header (cookie value redacted): \"Set-Cookie: gu_v2_mvt_id=<redacted>; path=/; max-age=0\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"gu_v2_mvt_id\" is set without the Secure attribute over HTTPS. A cookie without the Secure attribute can be transmitted over an unencrypted connection, where a network attacker could intercept it. If this cookie carries session or authentication state, that exposes the session to hijacking."
+    },
+    {
+     "title": "Cookie \"gu_v2_mvt_id\" is set without the HttpOnly attribute",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://www.theguardian.com in this response header (cookie value redacted): \"Set-Cookie: gu_v2_mvt_id=<redacted>; path=/; max-age=7776000; domain=.theguardian.com; Secure\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"gu_v2_mvt_id\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
+    },
+    {
+     "title": "Application Surface Mapped (10 pages, 3 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 3 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /guardian-live-events?INTCMP, /weekly?INTCMP, /email-newsletters?INTCMP."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    }
+   ]
+  },
+  {
+   "url": "https://www.wikipedia.org",
+   "finalUrl": "https://www.wikipedia.org",
+   "responseStatus": 200,
+   "elapsedMs": 3840,
+   "score": 78,
+   "findings": [
+    {
+     "title": "Missing Content-Security-Policy (CSP)",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No Content-Security-Policy header was observed on the scanned response. CSP is a defense-in-depth control that constrains where scripts and other resources may load from, reducing the blast radius of any cross-site scripting (XSS) flaw. Its absence is not itself an exploitable vulnerability."
+    },
+    {
+     "title": "Missing X-Frame-Options / Clickjacking Immunity",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No anti-framing instruction (X-Frame-Options or CSP frame-ancestors) was observed on the scanned response. Without it, an attacker can frame the page inside a transparent overlay to hijack clicks. Some sites rely on CSP frame-ancestors instead, so confirm before treating this as absent."
+    },
+    {
+     "title": "Missing X-Content-Type-Options (MIME Sniffing)",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No X-Content-Type-Options: nosniff header was observed on the scanned response. Without it a browser may ignore the declared Content-Type and MIME-sniff the body, which can turn an uploaded or user-controlled file served with the wrong type into executable script. Its absence is a defense-in-depth gap, not itself an exploit."
+    },
+    {
+     "title": "Application Surface Mapped (1 pages, 1 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 1 same-origin page(s) and discovered 1 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /search-redirect.php?family&search&language&go."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    },
+    {
+     "title": "Verbose Server Framework Signature Leaked",
+     "severity": "info",
+     "category": "EASM",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The attack surface assessment detected visible framework signatures leaked in response headers: Server: ATS/9.2.15. This is a fingerprinting/hardening note, not an exploitable weakness — automated bots use these patterns to locate systems, but the banner itself grants no access."
+    }
+   ]
+  },
+  {
+   "url": "https://zoom.us",
+   "finalUrl": "https://zoom.us",
+   "responseStatus": 200,
+   "elapsedMs": 6836,
+   "score": 60,
+   "findings": [
+    {
+     "title": "Missing Content-Security-Policy (CSP)",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No Content-Security-Policy header was observed on the scanned response. CSP is a defense-in-depth control that constrains where scripts and other resources may load from, reducing the blast radius of any cross-site scripting (XSS) flaw. Its absence is not itself an exploitable vulnerability."
+    },
+    {
+     "title": "Missing X-Frame-Options / Clickjacking Immunity",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No anti-framing instruction (X-Frame-Options or CSP frame-ancestors) was observed on the scanned response. Without it, an attacker can frame the page inside a transparent overlay to hijack clicks. Some sites rely on CSP frame-ancestors instead, so confirm before treating this as absent."
+    },
+    {
+     "title": "Missing X-Content-Type-Options (MIME Sniffing)",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed directly from the response headers and cookie attributes on the scanned URL.",
+     "description": "No X-Content-Type-Options: nosniff header was observed on the scanned response. Without it a browser may ignore the declared Content-Type and MIME-sniff the body, which can turn an uploaded or user-controlled file served with the wrong type into executable script. Its absence is a defense-in-depth gap, not itself an exploit."
+    },
+    {
+     "title": "Cookie \"_zm_mtk_guid\" is set without the HttpOnly attribute",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://zoom.us in this response header (cookie value redacted): \"Set-Cookie: _zm_mtk_guid=<redacted>; Expires=Fri, 29 Sep 2028 13:27:45 GMT; Max-Age=63072000; Domain=zoom.us; Path=/; Secure\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"_zm_mtk_guid\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
+    },
+    {
+     "title": "Cookie \"_zm_visitor_guid\" is set without the HttpOnly attribute",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://zoom.us in this response header (cookie value redacted): \"Set-Cookie: _zm_visitor_guid=<redacted>; Expires=Thu, 30 Sep 2027 13:27:45 GMT; Max-Age=31536000; Domain=zoom.us; Path=/; Secure\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"_zm_visitor_guid\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
+    },
+    {
+     "title": "Cookie \"_zm_billing_visitor_guid\" is set without the HttpOnly attribute",
+     "severity": "medium",
+     "category": "IAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "medium",
+     "endpoint": null,
+     "verification": "Observed on https://zoom.us in this response header (cookie value redacted): \"Set-Cookie: _zm_billing_visitor_guid=<redacted>; Domain=zoom.us; Path=/; Secure\". A site may serve different cookie attributes to different clients, so a browser can show otherwise.",
+     "description": "Cookie \"_zm_billing_visitor_guid\" is set without the HttpOnly attribute. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft."
+    },
+    {
+     "title": "Application Surface Mapped (10 pages, 1 endpoints)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "The crawler mapped 10 same-origin page(s) and discovered 1 parameterized endpoint(s); 0 parameter(s) were actively fuzzed. Examples: /signup?signUpFrom."
+    },
+    {
+     "title": "Active Exploit Probing Skipped (Unverified Target)",
+     "severity": "info",
+     "category": "DAST",
+     "owasp": "A05:2021 – Security Misconfiguration",
+     "confidence": "high",
+     "endpoint": null,
+     "verification": "Informational scan-coverage context — not a detected vulnerability.",
+     "description": "SQL injection, XSS, command-injection, SSRF, GraphQL and BOLA exploit attempts were not run against this target because domain ownership has not been verified. Passive recon (headers, TLS, DNS, exposed files, tech/library detection, and surface mapping) still ran in full."
+    }
+   ]
+  }
+ ]
+}

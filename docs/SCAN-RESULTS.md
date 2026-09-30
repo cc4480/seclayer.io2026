@@ -3,6 +3,17 @@
 What Seclayer returned when pointed at thirty real sites, with the score and
 grade each produced.
 
+> **Latest round: 2026-09-30.** 38 targets scanned with the current engine, and
+> every actionable finding re-checked independently of the scanner. Grades per
+> URL and the verification are in
+> [`scan-results/2026-09-30/VERIFICATION.md`](scan-results/2026-09-30/VERIFICATION.md);
+> a page per site is in [`scan-results/2026-09-30/`](scan-results/2026-09-30/SCAN-RESULTS.md).
+> 30 sites graded (A 14 · B 5 · C 6 · D 5 · F 0), 67 actionable findings, all
+> confirmed true, after one false positive was found and fixed (reddit "Swagger
+> UI Exposed"). **8 sites were blocked by bot protection and are not graded**;
+> the engine still scores those 100/A, which is not a result. The sections below
+> describe the earlier rounds and are kept as history.
+
 **68 runs, 38 hosts, passive.** Two rounds, both scanned independently of
 SecScan — the two products share targets, not code.
 
