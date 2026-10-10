@@ -76,6 +76,20 @@ function handle(req, res, rawBody) {
     cors['Access-Control-Allow-Credentials'] = 'true';
   }
 
+  // Host-header injection — the app trusts the client-supplied X-Forwarded-Host
+  // to build an absolute redirect URL (the password-reset / email-link poisoning
+  // shape). Gated on that header, which ONLY the host-header probe sends — the
+  // crawler and every other probe leave it unset — so this never perturbs a plain
+  // scan or the other probes. CR/LF stripped, so it simulates host-header
+  // injection alone and not response-splitting.
+  const xfwdHost = req.headers['x-forwarded-host'];
+  if (xfwdHost) {
+    const host = String(xfwdHost).replace(/[\r\n]/g, '');
+    res.writeHead(302, { Location: `http://${host}/account`, ...cors });
+    res.end();
+    return;
+  }
+
   // XXE — any POST with an XML content-type: if the body declares an external
   // entity with an http(s) SYSTEM identifier, "resolve" it by fetching that URL
   // server-side (fire-and-forget), producing the out-of-band callback the XXE
