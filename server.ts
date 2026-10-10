@@ -9,6 +9,7 @@ import { buildId, config, validateConfigOnBoot } from './server/config.js';
 import { verifySvixSignature } from './server/svixSignature.js';
 import { suppressionForEvent } from './server/emailSuppression.js';
 import { parseWebhookAction } from './server/stripe.js';
+import { jsonErrorHandler } from './server/errorHandler.js';
 import { createOobCollaborator } from './server/oob.js';
 import { makeProcessScanJob, startScanQueueWorker, startStuckScanSweeper } from './server/scanWorker.js';
 import { processNmapScanJob } from './server/nmapWorker.js';
@@ -392,11 +393,7 @@ async function startServer() {
 
   // JSON error handler — keeps thrown route errors from leaking stack traces
   // or crashing the process; always responds with structured JSON.
-  app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
-    console.error('[server] Unhandled route error:', err?.message || err);
-    if (res.headersSent) return next(err);
-    res.status(500).json({ status: 'error', message: 'An unexpected server error occurred.' });
-  });
+  app.use(jsonErrorHandler);
 
   const server = app.listen(PORT, '0.0.0.0', () => {
     // The build is named here and NOWHERE in an HTTP response: this log stream
