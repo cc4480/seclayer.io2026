@@ -326,6 +326,13 @@ export class PostgresDb implements Db {
     });
   }
 
+  // See SqliteDb.sealLegacyScanCredentials.
+  async sealLegacyScanCredentials(): Promise<number> {
+    const rows = await this.all("SELECT id, authHeader FROM scans WHERE authHeader IS NOT NULL AND authHeader <> '' AND authHeader NOT LIKE 'enc.v1.%'", []) as { id: string; authHeader: string }[];
+    for (const r of rows) await this.run("UPDATE scans SET authHeader = ? WHERE id = ?", [sealForStorage(r.authHeader), r.id]);
+    return rows.length;
+  }
+
   async ensureStripeSessionIndex(): Promise<boolean> {
     try {
       await this.pool.query("CREATE UNIQUE INDEX IF NOT EXISTS idx_tx_stripe_purchase ON transactions(stripeSessionId) WHERE stripeSessionId IS NOT NULL AND type = 'purchase'");

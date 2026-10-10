@@ -10,6 +10,7 @@ import { verifySvixSignature } from './server/svixSignature.js';
 import { suppressionForEvent } from './server/emailSuppression.js';
 import { parseWebhookAction } from './server/stripe.js';
 import { jsonErrorHandler } from './server/errorHandler.js';
+import { isEncryptionConfigured } from './server/dbCrypto.js';
 import { createOobCollaborator } from './server/oob.js';
 import { makeProcessScanJob, startScanQueueWorker, startStuckScanSweeper } from './server/scanWorker.js';
 import { processNmapScanJob } from './server/nmapWorker.js';
@@ -60,6 +61,16 @@ async function startServer() {
   // existed, the schema was only present because a migration script had been
   // run by hand once, so a fresh environment came up with no tables at all.
   await db.applySchema();
+
+  // Credentials stored by scans before sealing existed are sealed now, once, if a key is configured.
+  if (isEncryptionConfigured()) {
+    try {
+      const sealed = await db.sealLegacyScanCredentials();
+      if (sealed > 0) console.log(`[db] Sealed ${sealed} scan credential(s) that were stored in cleartext.`);
+    } catch (err: any) {
+      console.error('[db] Could not seal legacy scan credentials:', err?.message || err);
+    }
+  }
 
   // Backstop for the Stripe grant's idempotency: at most one purchase row per Checkout session. Not
   // fatal if it cannot be created (an existing duplicate), but loud, because that is a double grant.

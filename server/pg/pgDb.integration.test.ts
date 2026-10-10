@@ -256,3 +256,30 @@ test("PostgresDb: concurrent deliveries of one Stripe session grant exactly once
     await pool.end().catch(() => {});
   }
 });
+
+test("PostgresDb: target credentials are sealed at rest, and legacy plaintext rows are sealed by the backfill", { skip: !DATABASE_URL }, async () => {
+  const pool = new pg.Pool({ connectionString: DATABASE_URL, ssl: SSL });
+  const db = new PostgresDb(pool as unknown as PgPool);
+  const email = `pgseal+${Date.now()}@seclayer.test`;
+  let userId = "";
+  try {
+    const u = await db.getOrCreateUser(email);
+    userId = u.id;
+    const scan = await db.createScan(u.id, "https://sealed.test", "Bearer pg-secret-token");
+    const raw = async () => (await pool.query("SELECT authHeader FROM scans WHERE id = $1", [scan.id])).rows[0].authheader as string;
+    assert.ok((await raw()).startsWith("enc.v1."), "stored sealed");
+    assert.equal((await db.getScan(scan.id))!.authHeader, "Bearer pg-secret-token", "opened for the worker");
+
+    await pool.query("UPDATE scans SET authHeader = $1 WHERE id = $2", ["Bearer legacy-plain", scan.id]);
+    assert.ok((await db.sealLegacyScanCredentials()) >= 1);
+    assert.ok((await raw()).startsWith("enc.v1."));
+    assert.equal((await db.getScan(scan.id))!.authHeader, "Bearer legacy-plain");
+    assert.equal(await db.sealLegacyScanCredentials(), 0, "idempotent");
+  } finally {
+    await pool.query("DELETE FROM scans WHERE userId = $1", [userId]).catch(() => {});
+    await pool.query("DELETE FROM api_keys WHERE userId = $1", [userId]).catch(() => {});
+    await pool.query("DELETE FROM transactions WHERE userId = $1", [userId]).catch(() => {});
+    await pool.query("DELETE FROM users WHERE id = $1", [userId]).catch(() => {});
+    await pool.end().catch(() => {});
+  }
+});

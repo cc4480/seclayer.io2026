@@ -313,6 +313,16 @@ class SqliteDb {
     })();
   }
 
+  // Seals the target credentials that scans stored before sealing existed. Without this they stay in
+  // cleartext in the database and every backup until the row happens to be rewritten, which for a
+  // finished scan is never. Idempotent: rows already sealed are skipped. Returns how many it sealed.
+  async sealLegacyScanCredentials(): Promise<number> {
+    const rows = this.db.prepare("SELECT id, authHeader FROM scans WHERE authHeader IS NOT NULL AND authHeader != '' AND authHeader NOT LIKE 'enc.v1.%'").all() as { id: string; authHeader: string }[];
+    const update = this.db.prepare('UPDATE scans SET authHeader = ? WHERE id = ?');
+    this.db.transaction(() => { for (const r of rows) update.run(sealForStorage(r.authHeader), r.id); })();
+    return rows.length;
+  }
+
   // Database-level backstop for the above: at most one purchase row per Checkout session. Created at
   // boot rather than in the schema so a database that already holds a duplicate cannot stop the app
   // from starting; returns false (and the caller logs) in that case.
