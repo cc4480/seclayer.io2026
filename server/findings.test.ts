@@ -47,12 +47,14 @@ test('a genuine session cookie missing HttpOnly is still scored medium at high c
   assert.equal(f!.confidence, 'high', 'a session-named cookie is a confident finding');
 });
 
-test('an unclassifiable cookie is reported but at medium confidence so it can be damped, not crater the grade', () => {
+test('an unclassifiable cookie is reported, but low and at medium confidence, so it cannot crater the grade', () => {
+  // At medium these were 29 of 67 actionable findings in the 2026-09-30
+  // verification run, nearly all on visitor/consent/A-B cookies.
   const diag = baseDiag({ cookieIssues: ['Cookie "foo_bar" is set without the HttpOnly attribute'] });
   const r = compileStaticFindings(diag);
   const f = r.findings.find((x) => /foo_bar/.test(x.title));
   assert.ok(f && !f.isFalsePositive, 'still reported — never silently dropped');
-  assert.equal(f!.severity, 'medium');
+  assert.equal(f!.severity, 'low');
   assert.equal(f!.confidence, 'medium', "we can't confirm it carries session state");
 });
 

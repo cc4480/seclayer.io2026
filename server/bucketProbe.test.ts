@@ -1,6 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { extractBucketUrls, classifyBucketListing } from "./bucketProbe.js";
+import http from "node:http";
+import {
+  extractBucketUrls,
+  classifyBucketListing,
+  bucketLooksOwned,
+  listedKeys,
+  listsOnlyStaticAssets,
+  probeOpenBuckets,
+} from "./bucketProbe.js";
 
 // --- extractBucketUrls ------------------------------------------------------
 
@@ -80,4 +88,65 @@ test("classifyBucketListing: an open bucket with no visible key is still open, w
 
 test("classifyBucketListing: a non-200 is never open regardless of body", () => {
   assert.deepEqual(classifyBucketListing("s3", 500, "<ListBucketResult>"), { open: false });
+});
+
+test("bucketLooksOwned: the site's host or brand in the bucket name, nothing weaker", () => {
+  assert.equal(bucketLooksOwned("acme-prod-uploads", "www.acme.com"), true);
+  assert.equal(bucketLooksOwned("www.acme.com", "acme.com"), true);
+  assert.equal(bucketLooksOwned("acmeassets", "shop.acme.co.uk"), true);
+  // A public dataset or a vendor's bucket shares nothing with the site.
+  assert.equal(bucketLooksOwned("noaa-ghcn-pds", "acme.com"), false);
+  // Brands under four characters are too common to be evidence.
+  assert.equal(bucketLooksOwned("app-assets", "app.io"), false);
+});
+
+test("listsOnlyStaticAssets ignores folders and needs at least one file", () => {
+  assert.equal(listsOnlyStaticAssets(["img/", "img/logo.png", "css/site.css", "js/app.js"]), true);
+  assert.equal(listsOnlyStaticAssets(["img/logo.png", "exports/customers.csv"]), false);
+  assert.equal(listsOnlyStaticAssets(["img/"]), false);
+  assert.deepEqual(listedKeys('<ListBucketResult><Contents><Key>a.png</Key></Contents><Contents><Key>b.sql</Key></Contents></ListBucketResult>'), ["a.png", "b.sql"]);
+  assert.deepEqual(listedKeys('{"kind":"storage#objects","items":[{"name":"x.css"}]}'), ["x.css"]);
+});
+
+test("probeOpenBuckets hedges a bucket the site does not own and one holding only static assets", async () => {
+  // Stand-in for the bucket's list endpoint: answers with whichever listing the
+  // request asks for.
+  const listing = (keys: string[]) =>
+    `<?xml version="1.0"?><ListBucketResult>${keys.map((k) => `<Contents><Key>${k}</Key></Contents>`).join("")}</ListBucketResult>`;
+  const server = http.createServer((req, res) => {
+    const kind = new URL(req.url || "/", "http://x").searchParams.get("kind");
+    res.writeHead(200, { "Content-Type": "application/xml" });
+    res.end(kind === "static" ? listing(["img/logo.png", "css/site.css"]) : listing(["exports/customers-2026.csv"]));
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+  const port = (server.address() as any).port;
+  const prevEnv = process.env.NODE_ENV;
+  const prevAllow = process.env.SCAN_DEV_ALLOW_HOSTS;
+  const ref = (bucket: string, kind: string) =>
+    ({ provider: "s3" as const, bucket, listUrl: `http://127.0.0.1:${port}/?kind=${kind}`, display: `${bucket} (S3)` });
+  try {
+    process.env.NODE_ENV = "development";
+    process.env.SCAN_DEV_ALLOW_HOSTS = `127.0.0.1:${port}`;
+    const ua = { "User-Agent": "test" };
+
+    // The site's own bucket with a data export in it: the real finding, unchanged.
+    const owned = await probeOpenBuckets([ref("acme-prod-exports", "data")], ua, "www.acme.com");
+    assert.equal(owned.severity, "high");
+    assert.equal(owned.confidence, undefined);
+
+    // Someone else's bucket the page happens to reference: was HIGH, blamed on the site.
+    const thirdParty = await probeOpenBuckets([ref("noaa-ghcn-pds", "data")], ua, "www.acme.com");
+    assert.equal(thirdParty.severity, "low");
+    assert.equal(thirdParty.confidence, "medium");
+    assert.match(thirdParty.description, /Nothing ties the bucket to this site/);
+
+    // The site's own asset bucket: public by design.
+    const assets = await probeOpenBuckets([ref("acme-static", "static")], ua, "www.acme.com");
+    assert.equal(assets.severity, "low");
+    assert.match(assets.description, /static asset/);
+  } finally {
+    if (prevEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = prevEnv;
+    if (prevAllow === undefined) delete process.env.SCAN_DEV_ALLOW_HOSTS; else process.env.SCAN_DEV_ALLOW_HOSTS = prevAllow;
+    await new Promise<void>((r) => server.close(() => r()));
+  }
 });

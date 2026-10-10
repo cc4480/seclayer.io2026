@@ -28,6 +28,29 @@ test("classifyTls: a cert 21+ days out on a current protocol is fine", () => {
   assert.deepEqual(classifyTls({ checked: true, reachable: true, protocol: "TLSv1.3", validToMs: days(30) }, NOW), []);
 });
 
+test("classifyTls: a 90-day certificate is judged exactly as before", () => {
+  const issued = (n: number) => ({ checked: true, reachable: true, protocol: "TLSv1.3", validFromMs: days(n - 90), validToMs: days(n) });
+  assert.equal(classifyTls(issued(21.9), NOW)[0]?.severity, "low");
+  assert.deepEqual(classifyTls(issued(22), NOW), []);
+  assert.equal(classifyTls(issued(7.9), NOW)[0]?.severity, "medium");
+});
+
+test("classifyTls: a healthy short-lived certificate is not flagged for being short-lived", () => {
+  // Let's Encrypt's 6-day certificates always sit inside a fixed 21-day
+  // window, so every one was flagged on every scan.
+  const sixDay = (remaining: number) =>
+    ({ checked: true, reachable: true, protocol: "TLSv1.3", validFromMs: days(remaining - 6), validToMs: days(remaining) });
+  assert.deepEqual(classifyTls(sixDay(5), NOW), []);
+  assert.deepEqual(classifyTls(sixDay(2.5), NOW), []);
+  // Inside its last third it should already have been renewed.
+  const late = classifyTls(sixDay(1.5), NOW);
+  assert.equal(late[0]?.kind, "expiring-soon");
+  assert.equal(late[0]?.severity, "low");
+  assert.match(late[0].description, /short-lived certificate \(valid for 6 days/);
+  assert.equal(classifyTls(sixDay(0.5), NOW)[0]?.severity, "medium");
+  assert.equal(classifyTls(sixDay(-0.1), NOW)[0]?.kind, "expired");
+});
+
 test("classifyTls: deprecated protocol is flagged; TLS 1.2/1.3 are not", () => {
   const dep = classifyTls({ checked: true, reachable: true, protocol: "TLSv1.1", validToMs: days(90) }, NOW);
   assert.equal(dep.length, 1);

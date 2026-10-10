@@ -1107,3 +1107,50 @@ test('OpenAPI discovery (authedFetch) inherits the crawl session, reaching a ses
     await new Promise<void>((r) => server.close(() => r()));
   }
 });
+
+test('a passive scan reads transport, CSP and cookies from where the root request ended', async () => {
+  // "/" redirects to "/home", which ships its CSP in a <meta> tag and clears a
+  // stale session cookie. None of that is a weakness: no Missing-CSP finding,
+  // no cookie-flag findings, and the redirect target is what gets judged.
+  const server = http.createServer((req, res) => {
+    if (req.url === '/') {
+      res.writeHead(302, { Location: '/home' });
+      return res.end();
+    }
+    if (req.url === '/home') {
+      res.writeHead(200, {
+        'Content-Type': 'text/html',
+        'Set-Cookie': 'session=; Max-Age=0; Path=/',
+        'X-Frame-Options': 'DENY',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      return res.end(`<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'self'"></head><body>home</body></html>`);
+    }
+    res.writeHead(404, { 'Content-Type': 'text/plain' });
+    res.end('not found');
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+  const port = (server.address() as any).port;
+
+  const prevEnv = process.env.NODE_ENV;
+  const prevAllow = process.env.SCAN_DEV_ALLOW_HOSTS;
+  try {
+    process.env.NODE_ENV = 'development';
+    process.env.SCAN_DEV_ALLOW_HOSTS = `127.0.0.1:${port}`;
+    const diag = await runDiagnostics(`http://127.0.0.1:${port}`);
+    assert.equal(diag.finalUrl, `http://127.0.0.1:${port}/home`);
+    assert.equal(diag.sslSecure, false, 'the redirect stayed on plain HTTP');
+    assert.equal(diag.metaCsp, "default-src 'self'");
+    assert.ok(!diag.missingHeaders.includes('content-security-policy'));
+    assert.deepEqual(diag.cookieIssues, []);
+    const titles = compileStaticFindings(diag).findings.map((f) => f.title);
+    assert.ok(!titles.some((t) => /Content-Security-Policy/i.test(t)), titles.join(' | '));
+    assert.ok(!titles.some((t) => /^Cookie /.test(t)), titles.join(' | '));
+    // The scan is still honest about what IS true of this target.
+    assert.ok(titles.includes('Insecure Connection Protocol (HTTP)'));
+  } finally {
+    if (prevEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = prevEnv;
+    if (prevAllow === undefined) delete process.env.SCAN_DEV_ALLOW_HOSTS; else process.env.SCAN_DEV_ALLOW_HOSTS = prevAllow;
+    await new Promise<void>((r) => server.close(() => r()));
+  }
+});

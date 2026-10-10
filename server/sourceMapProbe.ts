@@ -81,6 +81,40 @@ export interface ExposedPathEntry {
   status: number;
   exposed: boolean;
   meta: { title: string; severity: Severity; description: string; fix: string };
+  // Whether the map embeds the original source text (sourcesContent).
+  embedsSource?: boolean;
+}
+
+// True when the map embeds the original source text. Without sourcesContent a
+// map holds the file names and the identifier mapping but none of the code, so
+// saying it "hands a reverse engineer your real code" overstated it. Same
+// distinction secscan draws (sourceMaps.ts).
+export function embedsSourceText(text: string): boolean {
+  try {
+    const content = (JSON.parse(text) as { sourcesContent?: unknown }).sourcesContent;
+    return Array.isArray(content) && content.some((c) => typeof c === "string" && c.trim().length > 0);
+  } catch {
+    return false;
+  }
+}
+
+const RECONSTRUCTS =
+  "reconstruct the ORIGINAL, un-minified source — including comments, internal structure, file/route names, and logic the minified bundle obscured — which hands a reverse engineer your real code with no effort";
+const NAMES_ONLY =
+  "list the original source file names and the project's layout but do not embed their contents (no sourcesContent), so they disclose structure rather than the code itself";
+
+function sourceMapDescription(paths: string[], embedding: number): string {
+  if (paths.length === 1) {
+    return embedding
+      ? `A JavaScript source map (${paths[0]}) is publicly served. It embeds the original source text, so its contents ${RECONSTRUCTS}.`
+      : `A JavaScript source map (${paths[0]}) is publicly served. Its entries ${NAMES_ONLY}.`;
+  }
+  const shown = paths.slice(0, 10);
+  const more = paths.length > shown.length ? `, and ${paths.length - shown.length} more` : "";
+  const served = `${paths.length} JavaScript source maps are publicly served (${shown.join(", ")}${more}).`;
+  if (embedding === paths.length) return `${served} They embed the original source text, so together they ${RECONSTRUCTS}.`;
+  if (embedding === 0) return `${served} They ${NAMES_ONLY}.`;
+  return `${served} ${embedding} of them embed the original source text and so ${RECONSTRUCTS}; the others only list file names.`;
 }
 
 // Given the HTML/JS the scan already fetched, derive candidate `.map` URLs (from
@@ -119,14 +153,16 @@ export async function probeExposedSourceMaps(
     if (!r || r.status !== 200 || !isSourceMap(r.text)) continue;
     let path = mapUrl;
     try { path = new URL(mapUrl).pathname; } catch { /* keep full */ }
+    const embedsSource = embedsSourceText(r.text);
     out.push({
       path,
       status: 200,
       exposed: true,
+      embedsSource,
       meta: {
         title: `Exposed JavaScript source map (${path})`,
         severity: "low",
-        description: `A JavaScript source map (${path}) is publicly served. Source maps reconstruct the ORIGINAL, un-minified source of the bundle — including comments, internal structure, file/route names, and logic the minified bundle obscured — which hands a reverse engineer your real code with no effort.`,
+        description: sourceMapDescription([path], embedsSource ? 1 : 0),
         fix: `Stop shipping .map files to production, or restrict access to them. In Vite set build.sourcemap to false (or 'hidden'); in webpack pick a production devtool that doesn't emit public maps; or block *.map at the CDN / web server.`,
       },
     });
@@ -141,16 +177,17 @@ export async function probeExposedSourceMaps(
 export function consolidateSourceMaps(entries: ExposedPathEntry[]): ExposedPathEntry[] {
   if (entries.length <= 1) return entries;
   const paths = entries.map((e) => e.path);
-  const shown = paths.slice(0, 10);
-  const more = paths.length > shown.length ? `, and ${paths.length - shown.length} more` : "";
+  // An entry built without the flag keeps the original wording.
+  const embedding = entries.filter((e) => e.embedsSource !== false).length;
   return [{
     path: paths[0],
     status: 200,
     exposed: true,
+    embedsSource: embedding > 0,
     meta: {
       title: `Exposed JavaScript source maps (${paths.length} files)`,
       severity: "low",
-      description: `${paths.length} JavaScript source maps are publicly served (${shown.join(", ")}${more}). Source maps reconstruct the ORIGINAL, un-minified source of each bundle — including comments, internal structure, file/route names, and logic the minified bundle obscured — which hands a reverse engineer your real code with no effort.`,
+      description: sourceMapDescription(paths, embedding),
       fix: entries[0].meta.fix,
     },
   }];

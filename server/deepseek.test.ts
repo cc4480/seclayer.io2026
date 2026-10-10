@@ -69,11 +69,30 @@ test('refineCategory corrects the model\'s lazy DAST bucketing by title', () => 
   assert.equal(refineCategory('RED_TEAM', 'Active SQL Injection Probe'), 'RED_TEAM');
 });
 
-// The test runner never loads .env.local, so DEEPSEEK_API_KEY is unset here
-// and generateAiReport exercises its local, deterministic fallback path — the
-// same one used in production when no key is configured.
+// These two tests assert on generateAiReport's local, deterministic fallback
+// path — the same one used in production when no key is configured — so they
+// need DEEPSEEK_API_KEY to actually be unset, not just absent from .env.local.
+// resolveApiKey() (deepseekClient.ts) reads process.env.DEEPSEEK_API_KEY
+// directly, so a real key sitting in the ambient shell environment (e.g. a
+// developer's own key for unrelated local tooling) makes generateAiReport
+// silently take the live-DeepSeek branch instead, and these assertions on the
+// fixed local text fail against whatever the model actually returns. Save and
+// restore the real value around each test so a key present in the outer
+// environment can never leak in here, or get clobbered for other test files.
+function withNoDeepSeekKey(fn: () => Promise<void>): () => Promise<void> {
+  return async () => {
+    const prev = process.env.DEEPSEEK_API_KEY;
+    delete process.env.DEEPSEEK_API_KEY;
+    try {
+      await fn();
+    } finally {
+      if (prev === undefined) delete process.env.DEEPSEEK_API_KEY;
+      else process.env.DEEPSEEK_API_KEY = prev;
+    }
+  };
+}
 
-test('generateAiReport always returns a populated executiveBreakdown, even without DeepSeek', async () => {
+test('generateAiReport always returns a populated executiveBreakdown, even without DeepSeek', withNoDeepSeekKey(async () => {
   const findings: Finding[] = [
     { id: 'a', title: 'Missing CSP', description: 'desc', severity: 'high', fix: 'Add a CSP header.', category: 'IAST' },
     { id: 'b', title: 'Outdated jQuery', description: 'desc', severity: 'medium', fix: 'Upgrade jQuery.', category: 'SCA' },
@@ -89,15 +108,15 @@ test('generateAiReport always returns a populated executiveBreakdown, even witho
   assert.ok(report.executiveBreakdown.priorityActions.length > 0);
   // Highest-severity finding's fix should be prioritized first.
   assert.equal(report.executiveBreakdown.priorityActions[0], 'Add a CSP header.');
-});
+}));
 
-test('generateAiReport reports clean hygiene and no risk areas placeholder for zero findings', async () => {
+test('generateAiReport reports clean hygiene and no risk areas placeholder for zero findings', withNoDeepSeekKey(async () => {
   const staticCompiled = { score: 100, severity: 'info' as const, findings: [] as Finding[] };
   const report = await generateAiReport('https://clean.test', { techLeaked: [], missingHeaders: [], sslSecure: true, responseStatus: 200, probedPaths: [], cookieIssues: [] }, staticCompiled);
 
   assert.equal(report.executiveBreakdown.riskAreas[0].area, 'General Hygiene');
   assert.equal(report.executiveBreakdown.priorityActions[0], 'No action required — no active findings this scan.');
-});
+}));
 
 // --- mergeModelProse -------------------------------------------------------
 // The model is asked for a per-finding `agentPrompt` (server/reportPrompt.ts).

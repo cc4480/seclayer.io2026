@@ -90,8 +90,12 @@ const ACTIONABLE = new Set(['critical', 'high', 'medium', 'low']);
 const EXPECTED_TRUE = [
   {
     // The target is plain HTTP on loopback by design (it exists to be scanned
-    // locally), so anything keyed on "not HTTPS" is correct about it.
-    match: (f) => /insecure connection|https|tls|ssl|certificate|insecure transport/i.test(f.title || ''),
+    // locally), so the plaintext-transport finding is correct about it. Only
+    // that exact finding: the old pattern accepted any title mentioning
+    // HTTPS, TLS, SSL or certificates, so a wrong Secure-cookie ("…over
+    // HTTPS") or certificate finding on this target would have been waved
+    // through.
+    match: (f) => (f.title || '') === 'Insecure Connection Protocol (HTTP)',
     why: 'the target is intentionally plain HTTP on 127.0.0.1',
   },
 ];

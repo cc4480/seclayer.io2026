@@ -135,7 +135,13 @@ export function downloadReportPdf(scan: Scan, posture: Posture, findings: Findin
     doc.setFontSize(10);
     doc.setFont("helvetica", "normal");
     const ranCount = coverage.items.filter((i) => i.ran).length;
-    doc.text(`${coverage.totalChecks} checks run across ${ranCount}/${coverage.items.length} check groups.`, 15, currentY + 7);
+    const failedCount = coverage.items.filter((i) => !i.ran && i.failed).length;
+    doc.text(
+      `${coverage.totalChecks} checks run across ${ranCount}/${coverage.items.length} check groups.` +
+        (failedCount ? ` ${failedCount} group(s) did not complete; their results are missing, not clean.` : ''),
+      15,
+      currentY + 7,
+    );
 
     autoTable(doc, {
       startY: currentY + 12,
@@ -144,7 +150,7 @@ export function downloadReportPdf(scan: Scan, posture: Posture, findings: Findin
         i.label,
         i.category,
         String(i.checks),
-        i.ran ? 'Ran' : `Not run${i.note ? ` — ${i.note}` : ''}`,
+        i.ran ? 'Ran' : `${i.failed ? 'Did not complete' : 'Not run'}${i.note ? ` — ${i.note}` : ''}`,
       ]),
       theme: 'grid',
       styles: { fontSize: 8, cellPadding: 2.5 },

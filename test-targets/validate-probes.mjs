@@ -45,6 +45,7 @@ const EXPECTED = [
   { probe: 'CORS misconfiguration',                  titleIncludes: 'CORS Misconfiguration' },
   { probe: 'XXE (out-of-band)',                      titleIncludes: 'XML External Entity' },
   { probe: 'NoSQL injection (operator bypass)',      titleIncludes: 'NoSQL Injection' },
+  { probe: 'Host-header injection (X-Fwd-Host)',     titleIncludes: 'Host Header Injection' },
   // Newer probes (00000e5)
   { probe: 'GraphQL query-cost controls',            titleIncludes: 'GraphQL Query-Cost Controls Missing' },
   { probe: 'Insecure deserialization (cookie)',      titleIncludes: 'Insecure Deserialization Exposure' },

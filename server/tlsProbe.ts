@@ -21,6 +21,7 @@ export interface TlsObservation {
   // Whether the handshake actually completed.
   reachable: boolean;
   protocol?: string; // negotiated protocol, e.g. "TLSv1.2" / "TLSv1.3"
+  validFromMs?: number; // certificate notBefore, ms epoch
   validToMs?: number; // certificate notAfter, ms epoch
   subject?: string; // cert subject CN
   issuer?: string; // cert issuer CN
@@ -37,6 +38,8 @@ export interface TlsIssue {
 // Renew-window: inside this many days to expiry we flag it, so an operator hears
 // about it before the outage rather than after.
 const EXPIRING_SOON_DAYS = 21;
+const URGENT_DAYS = 7;
+const DAY_MS = 86_400_000;
 // TLS 1.2 is the current minimum baseline; anything below it is deprecated and
 // dropped by modern browsers. Node reports these exact strings from getProtocol().
 const DEPRECATED_PROTOCOLS = new Set(["SSLv2", "SSLv3", "TLSv1", "TLSv1.1"]);
@@ -55,8 +58,19 @@ export function classifyTls(obs: TlsObservation, nowMs = Date.now()): TlsIssue[]
   if (!obs.checked || !obs.reachable) return issues;
 
   if (typeof obs.validToMs === "number" && Number.isFinite(obs.validToMs)) {
-    const days = Math.floor((obs.validToMs - nowMs) / 86_400_000);
+    const remainingMs = obs.validToMs - nowMs;
+    const days = Math.floor(remainingMs / DAY_MS);
     const until = new Date(obs.validToMs).toUTCString();
+    // A short-lived certificate (Let's Encrypt issues 6-day ones) always sits
+    // inside a fixed 21-day window, so every healthy one was flagged on every
+    // scan. ACME clients renew once a third of the lifetime is left, so the
+    // window is that third, capped at the fixed one: a 90-day certificate is
+    // judged exactly as before. The urgent tier scales the same way.
+    const lifetimeMs =
+      typeof obs.validFromMs === "number" && obs.validFromMs < obs.validToMs ? obs.validToMs - obs.validFromMs : Infinity;
+    const windowMs = Math.min((EXPIRING_SOON_DAYS + 1) * DAY_MS, lifetimeMs / 3);
+    const urgentMs = Math.min((URGENT_DAYS + 1) * DAY_MS, lifetimeMs / 6);
+    const shortLived = lifetimeMs < 30 * DAY_MS;
     if (days < 0) {
       issues.push({
         kind: "expired",
@@ -65,12 +79,12 @@ export function classifyTls(obs: TlsObservation, nowMs = Date.now()): TlsIssue[]
         description: `The TLS certificate${obs.subject ? ` for ${obs.subject}` : ""} expired ${Math.abs(days)} day(s) ago (valid until ${until}). Browsers show a full-page security interstitial and any client that verifies certificates refuses to connect — an effective outage as well as a trust failure.`,
         fix: "Renew the TLS certificate immediately and automate renewal (e.g. certbot, or your host's managed certificates) so it cannot lapse again.",
       });
-    } else if (days <= EXPIRING_SOON_DAYS) {
+    } else if (remainingMs < windowMs) {
       issues.push({
         kind: "expiring-soon",
-        severity: days <= 7 ? "medium" : "low",
+        severity: remainingMs < urgentMs ? "medium" : "low",
         title: "TLS Certificate Expiring Soon",
-        description: `The TLS certificate expires in ${days} day(s) (valid until ${until}). If it lapses, browsers will block the site with a security warning.`,
+        description: `The TLS certificate expires in ${days} day(s) (valid until ${until}).${shortLived ? ` It is a short-lived certificate (valid for ${Math.round(lifetimeMs / DAY_MS)} days in total), and most ACME clients renew one before this point.` : ""} If it lapses, browsers will block the site with a security warning.`,
         fix: "Renew the certificate now and enable automatic renewal so it never reaches this window.",
       });
     }
@@ -132,10 +146,12 @@ export async function probeTls(targetUrl: string, timeoutMs = 6000): Promise<Tls
         const cert = socket.getPeerCertificate();
         const protocol = socket.getProtocol() || undefined;
         const validToMs = cert && cert.valid_to ? Date.parse(cert.valid_to) : undefined;
+        const validFromMs = cert && cert.valid_from ? Date.parse(cert.valid_from) : undefined;
         done({
           checked: true,
           reachable: true,
           protocol,
+          validFromMs: typeof validFromMs === "number" && Number.isFinite(validFromMs) ? validFromMs : undefined,
           validToMs: typeof validToMs === "number" && Number.isFinite(validToMs) ? validToMs : undefined,
           subject: cnToString(cert && cert.subject ? cert.subject.CN : undefined),
           issuer: cnToString(cert && cert.issuer ? cert.issuer.CN : undefined),

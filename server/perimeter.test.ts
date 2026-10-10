@@ -29,6 +29,33 @@ test('yarn / pnpm / composer / Gemfile lockfile matchers fire on their real sign
   }
 });
 
+// Built at runtime so the fixture is not itself a key-shaped literal.
+const googleKey = 'AIza' + 'SyB1x2y3z4A5b6C7d8E9f0g1H2i3J4k5L6m';
+
+test('config.json probe fires on a real credential value', () => {
+  const p = probe('/config.json');
+  assert.equal(p.matches('{"db":{"host":"10.0.0.5","password":"Tr0ub4dor&3x"}}'), true);
+  assert.equal(p.matches(JSON.stringify({ stripe: { secret: 'sk_' + 'live_51HxQ9vKq2Lr8Wd3Zp7Ty' } })), true);
+  // A Google-format key on its own may be a billable key (Gemini, unrestricted Maps).
+  assert.equal(p.matches(JSON.stringify({ gemini: { apiKey: googleKey } })), true);
+  // Not strict JSON, still read.
+  assert.equal(p.matches('{ // prod\n "password": "Tr0ub4dor&3x", }'), true);
+});
+
+test('config.json probe does not fire on public config or credential-named settings', () => {
+  const p = probe('/config.json');
+  // A Firebase web config: its apiKey is public by design. Was a HIGH finding.
+  assert.equal(p.matches(JSON.stringify({ apiKey: googleKey, authDomain: 'demo-app.firebaseapp.com', projectId: 'demo-app' })), false);
+  // A password POLICY, not a password. Was a HIGH finding.
+  assert.equal(p.matches('{"ui":{"password":{"minLength":12,"requireDigit":true}}}'), false);
+  // Publishable keys and empty / templated / placeholder values.
+  assert.equal(p.matches('{"apiKey":"pk_live_51HxQ9vKq2Lr8Wd3Zp7Ty"}'), false);
+  assert.equal(p.matches('{"password":"","secret":"${APP_SECRET}","api_key":"<your-key>","private_key":"***"}'), false);
+  assert.equal(p.matches('{"apiKey":"YOUR_API_KEY"}'), false);
+  // SPA fallback.
+  assert.equal(p.matches('<!doctype html><html><body>"password": "x"</body></html>'), false);
+});
+
 test('.npmrc probe fires only when an auth token is actually present (credential leak)', () => {
   const p = probe('/.npmrc');
   assert.equal(p.matches('//registry.npmjs.org/:_authToken=npm_aBcD1234EfGh5678'), true);

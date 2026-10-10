@@ -49,11 +49,35 @@ export function redactCookieValue(raw: string): string {
   return raw.replace(/^(\s*[^=;\s]+)=[^;]*/, '$1=<redacted>').trim();
 }
 
+// A Set-Cookie line that DELETES the cookie: Max-Age of zero or less, or an
+// Expires in the past. Logout and consent-reset responses send these, often
+// without repeating the cookie's original flags. The browser drops the cookie
+// on arrival and it carries no value, so a flag missing from the deletion line
+// describes nothing. When both attributes are present Max-Age wins (RFC 6265
+// §5.3), so "Max-Age=3600; Expires=<1970>" is a live cookie.
+export function isCookieDeletion(setCookie: string, now = Date.now()): boolean {
+  let maxAge: number | undefined;
+  let expires: number | undefined;
+  for (const segment of setCookie.split(";").slice(1)) {
+    const eq = segment.indexOf("=");
+    const key = (eq === -1 ? segment : segment.slice(0, eq)).trim().toLowerCase();
+    const value = eq === -1 ? "" : segment.slice(eq + 1).trim();
+    if (key === "max-age" && /^-?\d+$/.test(value)) maxAge = Number(value);
+    else if (key === "expires") {
+      const t = Date.parse(value);
+      if (!Number.isNaN(t)) expires = t;
+    }
+  }
+  if (maxAge !== undefined) return maxAge <= 0;
+  return expires !== undefined && expires <= now;
+}
+
 export function cookieFlagIssues(setCookieList: string[], isHttps: boolean, alreadyFound: number): CookieIssue[] {
   const issues: CookieIssue[] = [];
   const budget = () => alreadyFound + issues.length < MAX_COOKIE_ISSUES;
   for (const cookie of setCookieList) {
     if (!budget()) break;
+    if (isCookieDeletion(cookie)) continue;
     const nameMatch = cookie.match(/^\s*([^=;\s]+)=/);
     const name = nameMatch ? nameMatch[1] : "cookie";
     // A cookie explicitly scoped to be read by client JS can't carry
@@ -67,6 +91,53 @@ export function cookieFlagIssues(setCookieList: string[], isHttps: boolean, alre
     }
   }
   return issues;
+}
+
+// Directives that restrict nothing a page loads or runs: the reporting ones,
+// and the three CSP3 says a <meta> policy cannot carry at all.
+const NON_RESTRICTING_CSP = /^(frame-ancestors|report-uri|report-to|sandbox|upgrade-insecure-requests|block-all-mixed-content)$/i;
+
+// A Content-Security-Policy delivered in the document as
+// <meta http-equiv="Content-Security-Policy" content="…"> is enforced like the
+// header (CSP3 §3.3), and a page shipping its policy that way was reported as
+// having none. The HTML spec only honours the tag inside <head>, so one in the body
+// does not count, and a policy holding only non-restricting directives (the
+// common content="upgrade-insecure-requests") protects nothing and does not
+// count either. Returns the policy text, or null.
+export function metaCspPolicy(html: string): string | null {
+  if (!html) return null;
+  const doc = html.replace(/<!--[\s\S]*?-->/g, "");
+  const headEnd = doc.search(/<\/head\s*>|<body[\s>]/i);
+  const head = headEnd === -1 ? doc : doc.slice(0, headEnd);
+  for (const [tag] of head.matchAll(/<meta\b[^>]*>/gi)) {
+    const attrs: Record<string, string> = {};
+    for (const a of tag.matchAll(/([^\s=/<>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)) {
+      attrs[a[1].toLowerCase()] = a[2] ?? a[3] ?? a[4] ?? "";
+    }
+    if ((attrs["http-equiv"] || "").trim().toLowerCase() !== "content-security-policy") continue;
+    const policy = (attrs["content"] || "")
+      .replace(/&#0*39;|&apos;/gi, "'")
+      .replace(/&quot;/gi, '"')
+      .replace(/&amp;/gi, "&")
+      .trim();
+    const restricting = policy
+      .split(";")
+      .map((d) => d.trim().split(/\s+/)[0])
+      .filter((name) => name && !NON_RESTRICTING_CSP.test(name));
+    if (restricting.length) return policy;
+  }
+  return null;
+}
+
+// Judges the transport by where the root request ENDED, not by what was typed.
+// http://example.com that redirects to https://example.com is served over TLS;
+// calling it plaintext was a HIGH false positive that also switched off the
+// TLS, HSTS and Secure-cookie checks. An https:// URL that redirects down to
+// http:// is reported as plaintext, which it is. A Response built in a test
+// has an empty url, so that falls back to the URL requested.
+export function transportOf(response: Pick<Response, "url">, requestedUrl: string): { finalUrl: string; sslSecure: boolean } {
+  const finalUrl = response.url || requestedUrl;
+  return { finalUrl, sslSecure: /^https:\/\//i.test(finalUrl) };
 }
 
 // The initial root fetch gates the WHOLE scan: if it fails we abort with "did
@@ -118,6 +189,9 @@ export async function runPassiveScan(
     // slowly (Replit/Render/Fly free tiers) still gets scanned instead of failing
     // the whole run on the first slow request.
     const response = await fetchRoot(url, headers);
+
+    Object.assign(result, transportOf(response, url));
+    result.easmPerimeter.protocol = result.sslSecure ? "HTTPS" : "HTTP";
 
     result.responseStatus = response.status;
     emit?.("recon", `Reachable — HTTP ${result.responseStatus} over ${result.sslSecure ? "HTTPS/TLS" : "plaintext HTTP (no TLS)"}.`);
@@ -183,8 +257,14 @@ export async function runPassiveScan(
       );
     }
 
-    // Missing security headers.
+    // Missing security headers. A CSP delivered by <meta> tag is enforced like
+    // the header, so the page is not missing one. It is kept apart from
+    // `headers` on purpose: frame-ancestors is ignored in meta form, so the
+    // clickjacking check must go on reading the header alone.
+    const metaCsp = result.headers["content-security-policy"] ? null : metaCspPolicy(rootHtml);
+    if (metaCsp) result.metaCsp = metaCsp;
     for (const header of SECURITY_HEADERS) {
+      if (header === "content-security-policy" && metaCsp) continue;
       if (!result.headers[header]) result.missingHeaders.push(header);
     }
     emit?.("recon", result.missingHeaders.length
@@ -210,8 +290,7 @@ export async function runPassiveScan(
       typeof (response.headers as any).getSetCookie === "function"
         ? (response.headers as any).getSetCookie()
         : (result.headers["set-cookie"] ? [result.headers["set-cookie"]] : []);
-    const isHttps = url.startsWith("https://");
-    for (const ci of cookieFlagIssues(setCookieList, isHttps, result.cookieIssues.length)) {
+    for (const ci of cookieFlagIssues(setCookieList, result.sslSecure, result.cookieIssues.length)) {
       result.cookieIssues.push(ci.message);
       result.cookieEvidence[ci.message] = ci.observed;
     }

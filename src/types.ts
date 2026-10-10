@@ -222,6 +222,7 @@ export interface ScanCoverageItem {
   checks: number;    // discrete checks in this group actually attempted
   ran: boolean;      // whether the group executed (false when gated off)
   note?: string;     // why it did/didn't run, e.g. "requires verified ownership"
+  failed?: boolean;  // started but did not finish: results missing, not clean
 }
 export interface ScanCoverage {
   totalChecks: number;            // sum of `checks` across groups that ran

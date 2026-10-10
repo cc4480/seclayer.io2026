@@ -24,6 +24,44 @@ test('extractResourceRefs pulls only src/href URLs', () => {
   assert.ok(!refs.includes('2.0.0'), 'prose text is not a resource ref');
 });
 
+test('a library named in an escaped code sample or a download link is not a loaded library', () => {
+  // A tutorial showing the install snippet as text, and a page linking to an
+  // old release. Neither page runs that jQuery.
+  const tutorial = '<html><body><pre><code>&lt;script src="https://code.jquery.com/jquery-1.12.4.min.js"&gt;&lt;/script&gt;</code></pre></body></html>';
+  const downloads = '<html><body><a href="https://code.jquery.com/jquery-1.12.4.min.js">jQuery 1.12.4</a></body></html>';
+  assert.deepEqual(analyzeLibraries(tutorial), []);
+  assert.deepEqual(analyzeLibraries(downloads), []);
+  // Attribute order and quoting do not matter for a real tag.
+  assert.equal(analyzeLibraries(`<script defer type="text/javascript" src='/js/jquery-1.12.4.min.js'></script>`)[0]?.version, '1.12.4');
+});
+
+test('Bootstrap 3.4.1 is reported with its own advisories, not the CVE it fixed', () => {
+  const [lib] = analyzeLibraries(scriptTag('https://maxcdn.bootstrapcdn.com/bootstrap/3.4.1/js/bootstrap.min.js'));
+  assert.equal(lib.version, '3.4.1');
+  assert.ok(!lib.advisories.includes('CVE-2019-8331'), 'CVE-2019-8331 was fixed in 3.4.1');
+  assert.deepEqual(lib.advisories, ['CVE-2024-6485', 'CVE-2025-1647']);
+  const [old] = analyzeLibraries(scriptTag('https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/js/bootstrap.min.js'));
+  assert.ok(old.advisories.includes('CVE-2019-8331'));
+  const [mid] = analyzeLibraries(scriptTag('https://maxcdn.bootstrapcdn.com/bootstrap/3.4.0/js/bootstrap.min.js'));
+  assert.deepEqual(mid.advisories, ['CVE-2019-8331', 'CVE-2024-6485']);
+});
+
+test('Bootstrap is only reported when its JavaScript is loaded', () => {
+  const css = '<link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css">';
+  // Stylesheet only: every Bootstrap 3 advisory is in its JavaScript plugins.
+  assert.deepEqual(analyzeLibraries(`<html><head>${css}</head></html>`), []);
+  // Versioned CDN stylesheet plus a self-hosted, unversioned script.
+  const [lib] = analyzeLibraries(`<html><head>${css}<script src="/assets/js/bootstrap.min.js"></script></head></html>`);
+  assert.equal(lib?.version, '3.3.7');
+  // A plugin that only shares the name prefix is not Bootstrap's JavaScript.
+  assert.deepEqual(analyzeLibraries(`<html><head>${css}<script src="/js/bootstrap-datepicker.min.js"></script></head></html>`), []);
+});
+
+test('a package whose name ends in "bootstrap" is not Bootstrap', () => {
+  assert.deepEqual(analyzeLibraries(scriptTag('https://cdn.example/ngx-bootstrap/3.3.0/ngx-bootstrap.umd.js')), []);
+  assert.deepEqual(analyzeLibraries(scriptTag('https://cdn.example/react-bootstrap/3.0.0/react-bootstrap.min.js')), []);
+});
+
 test('Lodash: vulnerable 4.17.x line (< 4.17.21) is now flagged', () => {
   for (const v of ['4.17.4', '4.17.11', '4.17.20', '4.16.6', '4.0.0']) {
     const libs = analyzeLibraries(scriptTag(`https://cdn.example/lodash@${v}/lodash.min.js`));

@@ -133,12 +133,60 @@ export function analyzeSecrets(
 // (e.g. "migrated off jquery-1.9") can't be misread as a loaded dependency. A
 // real library is loaded via <script src> / <link href>, so this keeps true
 // detections while removing the dominant SCA false positive.
+//
+// Only real <script src> and <link href> tags count. A bare src=/href= match
+// also took the install snippet a tutorial shows as escaped text
+// (&lt;script src="…/jquery-1.12.4.min.js"&gt;) and an <a href> download
+// link to an old release, neither of which the page runs. The literal "<"
+// before the tag name is what tells a tag from its escaped rendering.
+export interface LoadedResource {
+  kind: "script" | "link";
+  url: string;
+}
+
+export function extractLoadedResources(htmlText: string): LoadedResource[] {
+  const out: LoadedResource[] = [];
+  for (const [tag, name] of htmlText.matchAll(/<(script|link)\b[^>]*>/gi)) {
+    const attrs: Record<string, string> = {};
+    for (const a of tag.matchAll(/([^\s=/<>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)) {
+      attrs[a[1].toLowerCase()] = a[2] ?? a[3] ?? a[4] ?? "";
+    }
+    const isScript = name.toLowerCase() === "script";
+    const url = isScript ? attrs.src : attrs.href;
+    if (!url) continue;
+    // A <link> that preloads a script loads code just as <script src> does.
+    const rel = (attrs.rel || "").toLowerCase();
+    const preloadsScript = /\bmodulepreload\b/.test(rel) || (/\bpreload\b/.test(rel) && (attrs.as || "").toLowerCase() === "script");
+    out.push({ kind: isScript || preloadsScript ? "script" : "link", url });
+  }
+  return out;
+}
+
 export function extractResourceRefs(htmlText: string): string {
-  const refs: string[] = [];
-  const re = /(?:src|href)\s*=\s*["']([^"']+)["']/gi;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(htmlText)) !== null) refs.push(m[1]);
-  return refs.join("\n");
+  return extractLoadedResources(htmlText).map((r) => r.url).join("\n");
+}
+
+// Bootstrap 3's advisories differ by release (ranges from the GitHub Advisory
+// Database via OSV, checked 2026-10-09). 3.4.1 FIXED CVE-2019-8331, which it
+// used to be reported with, but has two later issues with no fixed 3.x release.
+function bootstrap3Advisories(version: string): { advisories: string[]; desc: string } {
+  const [, minor = 0, patch = 0] = version.split(".").map(Number);
+  if (minor > 4 || (minor === 4 && patch >= 1)) {
+    return {
+      advisories: ["CVE-2024-6485", "CVE-2025-1647"],
+      desc: `Bootstrap ${version} is the final 3.x release and is end-of-life. Its button plugin is affected by cross-site scripting via data-loading-text (CVE-2024-6485), and its tooltip and popover components by CVE-2025-1647; neither has a fixed 3.x release.`,
+    };
+  }
+  if (minor === 4) {
+    return {
+      advisories: ["CVE-2019-8331", "CVE-2024-6485"],
+      desc: `Bootstrap ${version} is affected by cross-site scripting in the tooltip and popover data-template, data-content and data-title options (CVE-2019-8331, fixed in 3.4.1) and in the button plugin's data-loading-text (CVE-2024-6485, no fixed 3.x release). Bootstrap 3 is end-of-life.`,
+    };
+  }
+  return {
+    advisories: ["CVE-2016-10735", "CVE-2018-14040", "CVE-2018-14042", "CVE-2018-20676", "CVE-2018-20677", "CVE-2019-8331", "CVE-2024-6485"],
+    desc: `Bootstrap ${version} is affected by cross-site scripting through data-* attributes read by its JavaScript plugins (CVE-2016-10735, CVE-2018-14040, CVE-2018-14042, CVE-2018-20676, CVE-2018-20677, fixed in 3.4.0), its tooltip and popover templates (CVE-2019-8331, fixed in 3.4.1), and its button plugin (CVE-2024-6485, no fixed 3.x release). Bootstrap 3 is end-of-life.`,
+  };
 }
 
 // --- SAST: exposed database backup/dump signatures ------------------------------
@@ -184,12 +232,28 @@ export function analyzeDataDumpExposure(
 
 // --- SCA: vulnerable-library footprints in markup -----------------------------
 // A library is only flagged when its version regex actually matches a known
-// vulnerable range in a RESOURCE URL the page loads (src/href), not merely
+// vulnerable range in a RESOURCE URL the page loads (<script src> / <link href>), not merely
 // anywhere in the served markup. The reported version is the one captured from
 // the URL, and advisories are attributed per-library.
 // Vulnerable-library footprints. Module-level so LIBRARY_SIGNATURE_COUNT can be
 // exported for scan-coverage reporting.
-const LIBRARY_SIGNATURES = [
+interface LibrarySignature {
+  name: string;
+  match: RegExp;
+  severity: Severity;
+  advisories: string[];
+  desc: string;
+  fix: string;
+  // Every advisory is in the library's JavaScript, so it is only reported
+  // when the page loads that JavaScript (`scriptFile` names the unversioned
+  // file, for a page that takes the version from a CDN stylesheet but serves
+  // the script itself). A stylesheet alone cannot be affected.
+  scriptOnly?: { scriptFile: RegExp };
+  // Advisories and wording that depend on the detected release.
+  forVersion?: (version: string) => { advisories: string[]; desc: string };
+}
+
+const LIBRARY_SIGNATURES: LibrarySignature[] = [
     {
       name: "jQuery",
       match: /jquery[-.](1\.\d+\.\d+|2\.\d+\.\d+)/i,
@@ -200,11 +264,15 @@ const LIBRARY_SIGNATURES = [
     },
     {
       name: "Bootstrap",
-      match: /bootstrap[-./](3\.\d+\.\d+)/i,
+      // (?<![\w-]): another package whose name ends in "bootstrap"
+      // (react-bootstrap, ngx-bootstrap, ember-bootstrap) is not Bootstrap.
+      match: /(?<![\w-])bootstrap[-./](3\.\d+\.\d+)/i,
       severity: "medium" as Severity,
       advisories: ["CVE-2019-8331"],
-      desc: "Bootstrap 3.x is affected by XSS in data-template/tooltip/popover handling and no longer receives security fixes.",
-      fix: "Upgrade Bootstrap to >= 4.3.1 (ideally 5.x).",
+      desc: "Bootstrap 3.x is affected by cross-site scripting in its JavaScript plugins and is end-of-life.",
+      fix: "Upgrade to Bootstrap 5. The 3.x line is end-of-life, and its remaining cross-site scripting issues have no fixed 3.x release.",
+      scriptOnly: { scriptFile: /(?:^|\/)bootstrap(?:\.bundle)?(?:\.min)?\.js(?:[?#]|$)/i },
+      forVersion: bootstrap3Advisories,
     },
     {
       name: "AngularJS",
@@ -232,19 +300,26 @@ export const LIBRARY_SIGNATURE_COUNT = LIBRARY_SIGNATURES.length;
 export function analyzeLibraries(htmlText: string): DiagnosticResult["scaLibraries"] {
   const libs: DiagnosticResult["scaLibraries"] = [];
   if (!htmlText) return libs;
-  const refs = extractResourceRefs(htmlText);
-  if (!refs) return libs;
+  const resources = extractLoadedResources(htmlText);
+  if (!resources.length) return libs;
+  const allRefs = resources.map((r) => r.url).join("\n");
+  const scripts = resources.filter((r) => r.kind === "script").map((r) => r.url);
+  const scriptRefs = scripts.join("\n");
 
   LIBRARY_SIGNATURES.forEach((lib) => {
-    const m = lib.match.exec(refs);
+    if (lib.scriptOnly && !scripts.some((u) => lib.match.test(u) || lib.scriptOnly!.scriptFile.test(u))) return;
+    // Prefer the version on the script itself; a library's stylesheet can
+    // still name the release when the script is served unversioned.
+    const m = (lib.scriptOnly && lib.match.exec(scriptRefs)) || lib.match.exec(allRefs);
     if (m) {
+      const perVersion = lib.forVersion?.(m[1]);
       libs.push({
         name: lib.name,
         version: m[1],
         status: "vuln",
-        advisories: lib.advisories,
+        advisories: perVersion?.advisories ?? lib.advisories,
         severity: lib.severity,
-        description: lib.desc,
+        description: perVersion?.desc ?? lib.desc,
         fix: lib.fix,
       });
     }
