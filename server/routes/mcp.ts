@@ -25,6 +25,13 @@ export function registerMcpRoutes(app: express.Express, ctx: RouteContext) {
     keyPrefix: "mcp-scan",
     message: "MCP scan rate limit reached. Please wait a moment before the next call.",
   });
+  // How long the request waits for the finished report before answering 202 and letting the scan
+  // finish in the background. Cloudflare closes a proxied request that has produced no response in
+  // about 100 seconds and answers the client 524, while the scan carries on, spends its credit and
+  // is saved: a full scan with active probes can run well past that. Staying under the cutoff turns
+  // that failure into an answer the client can act on. Read per request so tests can shorten it.
+  const syncWaitMs = () => Math.max(1, Number(process.env.MCP_SYNC_WAIT_MS) || 80_000);
+
   app.post("/api/mcp/scan", mcpLimiter, asyncHandler(async (req, res) => {
     const { url, apiKey, authHeader, aggressiveProbes } = req.body;
     if (!url || !apiKey) {
@@ -38,16 +45,27 @@ export function registerMcpRoutes(app: express.Express, ctx: RouteContext) {
       return res.status(400).json({ error: e?.message || "Target URL cannot be scanned." });
     }
 
-    // Verify the key. In free mode scans cost nothing, so we validate the key
-    // without deducting; otherwise we deduct 1 credit as part of validation.
-    const user = config.freeMode ? (await db.validateApiKey(apiKey)) : (await db.validateApiKeyAndDeduct(apiKey, 1));
-    if (!user) {
-      return res.status(401).json({
-        error: config.freeMode
-          ? "Invalid API Key — an active key is required."
-          : "Invalid API Key, active key required, or insufficient credits. Get credits at seclayer.app.",
-      });
+    const invalidKey = () => res.status(401).json({
+      error: config.freeMode
+        ? "Invalid API Key — an active key is required."
+        : "Invalid API Key, active key required, or insufficient credits. Get credits at seclayer.app.",
+    });
+
+    // Identify the key owner WITHOUT spending anything yet, so the in-flight cap below can refuse
+    // before a credit is taken. The dashboard has this cap; this path used to have only a per-IP
+    // limiter, so one key could keep every scan slot busy for everyone else by queueing five scans a
+    // minute for as long as it liked.
+    const keyOwner = await db.validateApiKey(apiKey);
+    if (!keyOwner) return invalidKey();
+    if ((await db.countInFlightScans(keyOwner.id)) >= config.maxInFlightScansPerUser) {
+      res.setHeader("Retry-After", "30");
+      return res.status(429).json({ error: `You already have ${config.maxInFlightScansPerUser} scans queued or running. Wait for one to finish before starting another.` });
     }
+
+    // In free mode scans cost nothing; otherwise take 1 credit atomically (re-checks the balance at
+    // the moment of deduction, so concurrent calls cannot share the last credit).
+    const user = config.freeMode ? keyOwner : (await db.validateApiKeyAndDeduct(apiKey, 1));
+    if (!user) return invalidKey();
 
     // Create the scan record now, before running the pipeline — not just
     // after success. This mirrors the dashboard flow so an MCP scan is (a)
@@ -61,73 +79,100 @@ export function registerMcpRoutes(app: express.Express, ctx: RouteContext) {
     (await db.touchScan(scan.id));
     (await db.updateScan(scan.id, { status: "scanning" }));
 
-    try {
-      // Active exploit probing only runs once this key's owner has verified
-      // ownership of the target's domain; otherwise passive recon only.
-      const allowActiveProbes = await activeProbesUnlocked(user.id, url);
-      // Aggressive tier (SSTI/LFI/XXE/CORS/CRLF/open-redirect/NoSQL/host-header +
-      // stored XSS) is a more-invasive OPT-IN — the caller must ask for it, and it
-      // still requires active probing to be unlocked, exactly like the dashboard's
-      // "Full Attack" toggle (see server/routes/scans.ts).
-      const allowAggressiveProbes = allowActiveProbes && aggressiveProbes === true;
+    // The whole scan as one promise that never rejects, so it can outlive the request: it settles
+    // with either the report or the refunded balance, and records the result in the database either
+    // way. Nothing in it touches `res`.
+    const work = (async (): Promise<{ ok: true; body: Record<string, unknown> } | { ok: false; creditsRemaining: number }> => {
+      try {
+        // Active exploit probing only runs once this key's owner has verified
+        // ownership of the target's domain; otherwise passive recon only.
+        const allowActiveProbes = await activeProbesUnlocked(user.id, url);
+        // Aggressive tier (SSTI/LFI/XXE/CORS/CRLF/open-redirect/NoSQL/host-header +
+        // stored XSS) is a more-invasive OPT-IN — the caller must ask for it, and it
+        // still requires active probing to be unlocked, exactly like the dashboard's
+        // "Full Attack" toggle (see server/routes/scans.ts).
+        const allowAggressiveProbes = allowActiveProbes && aggressiveProbes === true;
 
-      // Runs the scan synchronously — an MCP client expects the finished report
-      // in this response, so this path cannot be made asynchronous like the
-      // dashboard's.
-      //
-      // But it MUST still take a slot from the same per-instance pool. Without
-      // it this endpoint was capped by nothing: N concurrent MCP requests
-      // started N concurrent scans, ignoring maxConcurrentScans entirely, which
-      // is the unbounded burst that cap exists to prevent — and an OOM here
-      // kills every other scan on the instance, not just this one.
-      //
-      // Under load the request now WAITS for a slot rather than piling on. That
-      // is the intended trade: a slower response beats an exhausted instance,
-      // and the client still gets its report.
-      const diagnostics = await withScanLease(scan.id, () => scanSlots.run(() =>
-        runDiagnostics(url, authHeader, { allowActiveProbes, allowAggressiveProbes, oob: ctx.oobCollaborator, scanId: scan.id })));
-      const staticCompiled = compileStaticFindings(diagnostics);
-      // Use the key owner's personal DeepSeek key (BYOK) when set.
-      const aiReport = await withScanLease(scan.id, async () =>
-        generateAiReport(url, diagnostics, staticCompiled, (await db.getUserDeepseekKey(user.id))));
+        // It MUST take a slot from the same per-instance pool as every other scan. Without it this
+        // endpoint was capped by nothing: N concurrent MCP requests started N concurrent scans,
+        // ignoring maxConcurrentScans entirely, and an OOM here kills every other scan on the
+        // instance. Under load the scan WAITS for a slot rather than piling on.
+        const diagnostics = await withScanLease(scan.id, () => scanSlots.run(() =>
+          runDiagnostics(url, authHeader, { allowActiveProbes, allowAggressiveProbes, oob: ctx.oobCollaborator, scanId: scan.id })));
+        const staticCompiled = compileStaticFindings(diagnostics);
+        // Use the key owner's personal DeepSeek key (BYOK) when set.
+        const aiReport = await withScanLease(scan.id, async () =>
+          generateAiReport(url, diagnostics, staticCompiled, (await db.getUserDeepseekKey(user.id))));
 
-      const evidence = compileScanEvidence(diagnostics);
-      (await db.updateScan(scan.id, {
-        status: "complete",
-        score: aiReport.score,
-        severity: aiReport.severity,
-        findings: aiReport.findings,
-        aiSummary: aiReport.aiSummary,
-        aiReasoning: aiReport.aiReasoning,
-        executiveBreakdown: aiReport.executiveBreakdown,
-        evidence,
-        completedAt: new Date().toISOString(),
-      }));
+        const evidence = compileScanEvidence(diagnostics);
+        (await db.updateScan(scan.id, {
+          status: "complete",
+          score: aiReport.score,
+          severity: aiReport.severity,
+          findings: aiReport.findings,
+          aiSummary: aiReport.aiSummary,
+          aiReasoning: aiReport.aiReasoning,
+          executiveBreakdown: aiReport.executiveBreakdown,
+          evidence,
+          completedAt: new Date().toISOString(),
+        }));
 
-      res.json({
+        return {
+          ok: true,
+          body: {
+            success: true,
+            targetUrl: url,
+            postureScore: aiReport.score,
+            vulnerabilityLevel: aiReport.severity,
+            analysisSummary: aiReport.aiSummary,
+            executiveBreakdown: aiReport.executiveBreakdown,
+            securityFindings: aiReport.findings,
+            evidence,
+            creditsRemaining: user.credits,
+          },
+        };
+      } catch (err: any) {
+        // Refund the credit spent on a failed scan — except in free mode, where
+        // none was spent, so the balance is reported unchanged.
+        let creditsRemaining = user.credits;
+        try {
+          if (!config.freeMode) creditsRemaining = (await db.addCredits(user.id, 1, "purchase")).credits;
+          (await db.updateScan(scan.id, {
+            status: "failed",
+            error: err?.message || "The scan could not be completed.",
+          }));
+        } catch (bookkeeping) {
+          console.error(`[mcp] scan ${scan.id}: could not record the failure or refund the credit:`, bookkeeping);
+        }
+        // Full error to the server log only: an internal failure (database,
+        // DNS, upstream AI) can carry details that don't belong in an API response.
+        console.error(`[mcp] scan ${scan.id} failed:`, err);
+        return { ok: false, creditsRemaining };
+      }
+    })();
+
+    // Wait for the report, but not past the proxy's cutoff.
+    let timer: NodeJS.Timeout | undefined;
+    const outcome = await Promise.race([
+      work,
+      new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), syncWaitMs()); }),
+    ]);
+    if (timer) clearTimeout(timer);
+
+    if (outcome === null) {
+      // Still running. The scan goes on and is saved; the client fetches the report when it is done.
+      return res.status(202).json({
         success: true,
-        targetUrl: url,
-        postureScore: aiReport.score,
-        vulnerabilityLevel: aiReport.severity,
-        analysisSummary: aiReport.aiSummary,
-        executiveBreakdown: aiReport.executiveBreakdown,
-        securityFindings: aiReport.findings,
-        evidence,
+        pending: true,
         creditsRemaining: user.credits,
+        scanId: scan.id,
+        status: "scanning",
+        pollUrl: `/api/mcp/scans/${scan.id}`,
+        message: "The scan is still running. Poll pollUrl with the X-API-Key header; it answers 409 until the scan finishes, then returns the full report.",
       });
-    } catch (err: any) {
-      // Refund the credit spent on a failed scan — except in free mode, where
-      // none was spent, so the balance is reported unchanged.
-      const creditsRemaining = config.freeMode ? user.credits : (await db.addCredits(user.id, 1, "purchase")).credits;
-      (await db.updateScan(scan.id, {
-        status: "failed",
-        error: err?.message || "The scan could not be completed.",
-      }));
-      // Full error to the server log only: an internal failure (database,
-      // DNS, upstream AI) can carry details that don't belong in an API response.
-      console.error(`[mcp] scan ${scan.id} failed:`, err);
-      res.status(500).json({ error: "Internal audit scanning failed", scanId: scan.id, creditsRemaining });
     }
+    if (outcome.ok) return res.json(outcome.body);
+    return res.status(500).json({ error: "Internal audit scanning failed", scanId: scan.id, creditsRemaining: outcome.creditsRemaining });
   }));
 
   // --- Read access for agents (no credit cost) ---

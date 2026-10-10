@@ -250,3 +250,53 @@ test("getReport maps a 404 to not_found and a 409 to not_ready", async () => {
     },
   );
 });
+
+test("scan waits out a 202 and returns the finished report", async () => {
+  let polls = 0;
+  const report = {
+    success: true, targetUrl: "https://a.test", postureScore: 80, vulnerabilityLevel: "low", analysisSummary: "ok",
+    executiveBreakdown: {}, securityFindings: [],
+  };
+  await withServer((req, res) => {
+    res.setHeader("Content-Type", "application/json");
+    if (req.method === "POST") {
+      res.statusCode = 202;
+      return res.end(JSON.stringify({ success: true, pending: true, scanId: "scan_1", creditsRemaining: 3 }));
+    }
+    polls += 1;
+    if (polls < 3) { res.statusCode = 409; return res.end(JSON.stringify({ error: "not complete", status: "scanning" })); }
+    res.end(JSON.stringify(report));
+  }, async (baseUrl) => {
+    const out = await scan(baseUrl, "sl_live_x", { url: "https://a.test" }, 10_000, 10);
+    assert.equal(out.ok, true);
+    if (out.ok) {
+      assert.equal(out.data.postureScore, 80);
+      assert.equal(out.data.creditsRemaining, 3, "the balance reported at 202 time carries through");
+    }
+    assert.equal(polls, 3);
+  });
+});
+
+test("scan reports a scan that failed after the 202 as a server error, not a timeout", async () => {
+  await withServer((req, res) => {
+    res.setHeader("Content-Type", "application/json");
+    if (req.method === "POST") { res.statusCode = 202; return res.end(JSON.stringify({ success: true, pending: true, scanId: "scan_2" })); }
+    res.statusCode = 409; res.end(JSON.stringify({ error: "not complete", status: "failed" }));
+  }, async (baseUrl) => {
+    const out = await scan(baseUrl, "sl_live_x", { url: "https://a.test" }, 10_000, 10);
+    assert.equal(out.ok, false);
+    if (!out.ok) { assert.equal(out.kind, "server_error"); assert.match(out.message, /refunded/); }
+  });
+});
+
+test("scan gives up on a 202 scan that never finishes, naming the scan id to fetch later", async () => {
+  await withServer((req, res) => {
+    res.setHeader("Content-Type", "application/json");
+    if (req.method === "POST") { res.statusCode = 202; return res.end(JSON.stringify({ success: true, pending: true, scanId: "scan_3" })); }
+    res.statusCode = 409; res.end(JSON.stringify({ error: "not complete", status: "scanning" }));
+  }, async (baseUrl) => {
+    const out = await scan(baseUrl, "sl_live_x", { url: "https://a.test" }, 300, 20);
+    assert.equal(out.ok, false);
+    if (!out.ok) { assert.equal(out.kind, "timeout"); assert.match(out.message, /scan_3/); }
+  });
+});

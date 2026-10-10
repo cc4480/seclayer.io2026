@@ -38,7 +38,7 @@ export default function ApiDocsTab({ notify }: { notify: (msg: string) => void }
 
           <div className="p-5 space-y-6">
             <p className="text-[#a1a1aa] text-[11px] font-sans">
-              Initiate an active security diagnostic sweep and exploit chain analysis against a target URI. Synchronously returns calculated posture scores, unified threat logic, and explicit schema findings formatted for agent context passing.
+              Initiate an active security diagnostic sweep and exploit chain analysis against a target URI. Synchronously returns calculated posture scores, unified threat logic, and explicit schema findings formatted for agent context passing. A scan still running after about 80 seconds answers 202 with a scanId and pollUrl instead: poll GET pollUrl with an X-API-Key header, which returns 409 while it runs and the full report when it is done. Send the key in the header, never in the URL.
             </p>
 
             <div>
