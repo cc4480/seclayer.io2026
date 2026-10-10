@@ -1,5 +1,6 @@
 import net from "net";
 import { installEgressGuard } from "./browserEgress.js";
+import { browserLaunchOptions } from "./browserLaunch.js";
 
 // Optional headless rendering. Playwright is loaded DYNAMICALLY and only when
 // ENABLE_BROWSER_RENDERING=true; if the package or a browser binary is not
@@ -72,7 +73,7 @@ export async function renderPage(
 
   let browser: any;
   try {
-    browser = await pw.chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+    browser = await pw.chromium.launch(browserLaunchOptions());
     const ctx = await browser.newContext({ extraHTTPHeaders: extraHeaders, ignoreHTTPSErrors: true, serviceWorkers: "block" });
     const page = await ctx.newPage();
 
@@ -162,7 +163,7 @@ export async function captureScreenshot(
   const height = 800;
   let browser: any;
   try {
-    browser = await pw.chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+    browser = await pw.chromium.launch(browserLaunchOptions());
     const ctx = await browser.newContext({
       viewport: { width, height },
       extraHTTPHeaders: extraHeaders,
