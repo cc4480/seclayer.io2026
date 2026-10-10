@@ -82,7 +82,7 @@ Runs a client site or small SaaS and wants standing coverage — continuous moni
 
 ## 04 — Core User Flows
 
-1. **Sign in.** Passwordless magic link by email; a fresh account lands on the dashboard with 5 free credits and no pre-provisioned API key.
+1. **Sign in.** Passwordless one-time code by email (or Google sign-in); a fresh account lands on the dashboard with 5 free credits and no pre-provisioned API key.
 2. **Launch a scan.** Enter a URL (optionally an auth header for gated apps) and watch a live progress feed narrated from the scan's real findings as they happen, not a scripted animation.
 3. **Read the report.** An executive breakdown up top (summary, grouped risk themes, business impact, ranked priorities), then per-finding detail with impact, fix, a copyable agent prompt, and raw evidence where relevant. False positives can be suppressed inline.
 4. **Prove ownership, unlock depth.** Add a DNS TXT record or well-known file; the next scan of that domain runs active exploit probes instead of passive recon only.
@@ -98,12 +98,12 @@ Organized by subsystem. Each requirement reflects current, shipped behavior unle
 
 ### 5.1 Authentication & Accounts
 
-**Sign-in.** Passwordless magic-link email sign-in. In local/dev use with no email provider configured, the link is logged to the console and returned to the UI instead of silently failing.
+**Sign-in.** Passwordless sign-in with a six-digit one-time code sent by email, or Google sign-in. In local/dev use with no email provider configured, the code is logged to the console and returned to the UI instead of silently failing.
 
 **Session security.**
-- Sessions and magic-link tokens are random secrets; only their SHA-256 hash is ever persisted.
+- Sessions, share links and API keys are random secrets; only their SHA-256 hash is ever persisted.
 - Session cookie is httpOnly, Secure in production, SameSite=Lax, 30-day expiry.
-- Magic-link tokens are single-use with a 15-minute expiry.
+- Sign-in codes expire after 10 minutes, die after five wrong guesses, and only one is live per address.
 
 **New account defaults.** 5 free scan credits on signup. No API key is created automatically — a key's raw value can only ever be shown once, at the moment it's generated, so provisioning one before the user asks for it would mean it could never be displayed.
 
@@ -167,7 +167,7 @@ Findings are organized into category tabs with live counts and severity badges. 
 
 ## 06 — Non-Functional Requirements
 
-**Security.** SSRF hardening on every outbound request that originates from user input. Every persisted secret (sessions, magic links, API keys) is hashed, never stored raw. Strict security headers on every response, including errors. Error responses are structured JSON only — no stack traces leak to the client.
+**Security.** SSRF hardening on every outbound request that originates from user input. Every persisted secret (sessions, sign-in codes, API keys) is hashed, never stored raw. Strict security headers on every response, including errors. Error responses are structured JSON only — no stack traces leak to the client.
 
 **Resilience.** A single scan's failure marks that scan failed without affecting the server or other scans. Unhandled promise rejections and exceptions are logged, not fatal. Graceful shutdown on SIGTERM/SIGINT for containerized redeploys.
 

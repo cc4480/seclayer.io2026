@@ -846,13 +846,11 @@ export class PostgresDb implements Db {
     });
   }
 
-  // Creates rate_limit_hits if it is missing. Needed because NOTHING applies
-  // server/pg/schema.sql at runtime — it is applied out of band by
-  // scripts/migrate-sqlite-to-pg.ts — so a deploy that merely ships this code
-  // would find no table, throw on every rate-limited request, fail open (see
-  // rateLimit()) and silently disable rate limiting while filling the log.
-  // Idempotent, and scoped to this one transient table; the domain schema
-  // stays owned by schema.sql.
+  // Creates rate_limit_hits if it is missing. applySchema() runs schema.sql on every
+  // boot, but this table post-dates it and lives outside it on purpose: it is transient
+  // and written on every request, so a deploy that races its first requests ahead of
+  // the schema must not throw on every rate-limited call. Idempotent, and scoped to
+  // this one table; the domain schema stays owned by schema.sql.
   async ensureRateLimitSchema(): Promise<void> {
     await this.pool.query(
       'CREATE TABLE IF NOT EXISTS rate_limit_hits (bucketKey text NOT NULL, hitAt bigint NOT NULL)');

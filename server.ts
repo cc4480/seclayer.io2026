@@ -246,7 +246,7 @@ async function startServer() {
         if (userId) (req as any).userId = userId;
       }
       // Dev convenience (config.devSkipAuth, never true in production): skip
-      // the magic-link flow entirely by treating every unauthenticated
+      // the sign-in flow entirely by treating every unauthenticated
       // request as a fixed local dev account, so the app is usable
       // immediately while building.
       if (!(req as any).userId && config.devSkipAuth) {

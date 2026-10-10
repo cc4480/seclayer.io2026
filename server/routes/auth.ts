@@ -161,10 +161,10 @@ export function registerAuthRoutes(app: express.Express, ctx: RouteContext) {
   });
 
   // "Sign in with Google". Verifies the ID token, then joins the SAME path the
-  // magic link ends in — getOrCreateUser + createSession + the session cookie —
+  // emailed code ends in — getOrCreateUser + createSession + the session cookie —
   // so both methods produce identical sessions and identity stays keyed on the
   // email address. A Google sign-in with an address that already has a
-  // magic-link account therefore lands in that same account rather than
+  // emailed-code account therefore lands in that same account rather than
   // creating a duplicate.
   app.post("/api/auth/google", requestLinkLimiter, asyncHandler(async (req, res) => {
     if (!config.googleClientId) {

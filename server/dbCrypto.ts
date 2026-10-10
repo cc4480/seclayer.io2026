@@ -3,7 +3,7 @@
 // use them without a circular import.
 import crypto from "crypto";
 
-// Tokens (magic-link, session, API keys) are random secrets; only their
+// Tokens (session, share, API keys) are random secrets; only their
 // SHA-256 hash is persisted so a DB read cannot reveal a usable value.
 export function hashToken(raw: string): string {
   return crypto.createHash("sha256").update(raw).digest("hex");
