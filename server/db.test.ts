@@ -400,3 +400,22 @@ test('countInFlightScans counts only queued/scanning/analyzing scans for that us
   (await db.cancelScan(u.id, a.id));
   assert.equal((await db.countInFlightScans(u.id)), 1);
 });
+
+test('a scan\'s authHeader is sealed at rest and opened for the worker', async () => {
+  const crypto = await import('node:crypto');
+  const prev = process.env.ENCRYPTION_KEY;
+  process.env.ENCRYPTION_KEY = crypto.randomBytes(32).toString('base64');
+  try {
+    const u = (await db.getOrCreateUser('sealed-auth@test.io'));
+    const scan = (await db.createScan(u.id, 'https://authed.test', 'Bearer super-secret-token'));
+    const raw = (db as any).db.prepare('SELECT authHeader FROM scans WHERE id = ?').get(scan.id) as { authHeader: string };
+    assert.ok(raw.authHeader.startsWith('enc.v1.'), 'stored sealed');
+    assert.ok(!raw.authHeader.includes('super-secret-token'), 'no plaintext at rest');
+    assert.equal((await db.getScan(scan.id))!.authHeader, 'Bearer super-secret-token', 'the worker reads the real value');
+    // A row written before sealing existed is plaintext and still works.
+    (db as any).db.prepare('UPDATE scans SET authHeader = ? WHERE id = ?').run('Bearer legacy', scan.id);
+    assert.equal((await db.getScan(scan.id))!.authHeader, 'Bearer legacy');
+  } finally {
+    if (prev === undefined) delete process.env.ENCRYPTION_KEY; else process.env.ENCRYPTION_KEY = prev;
+  }
+});

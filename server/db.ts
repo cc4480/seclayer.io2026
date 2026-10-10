@@ -7,7 +7,7 @@ import { scoreFindings } from './scoring.js';
 import { MonitorSchedule, computeNextRun, describeSchedule } from './schedule.js';
 import { runMigrations } from './dbSchema.js';
 import { rowToUser, rowToScan, rowToApiKey, rowToDomainVerification, rowToMonitoredTarget, rowToNmapScan, rowToAutofixSession } from './dbMappers.js';
-import { hashToken, maskKey, sealSecret, openSecret } from './dbCrypto.js';
+import { hashToken, maskKey, sealSecret, sealForStorage, openSecret } from './dbCrypto.js';
 import {
   LOGIN_CODE_MAX_ATTEMPTS,
   LOGIN_CODE_TTL_MS,
@@ -390,7 +390,7 @@ class SqliteDb {
     const id = 'scan_' + crypto.randomBytes(8).toString('hex');
     const now = new Date().toISOString();
     this.db.prepare('INSERT INTO scans (id, userId, url, authHeader, status, createdAt) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(id, userId, url, authHeader ?? null, 'queued', now);
+      .run(id, userId, url, sealForStorage(authHeader), 'queued', now);
     return (await this.getScan(id))!;
   }
 

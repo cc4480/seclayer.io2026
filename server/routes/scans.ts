@@ -42,6 +42,14 @@ function sanitizeLoginCredentials(raw: any): LoginCredentials | undefined {
   return { username, password };
 }
 
+// The scan as the owner's browser or an API client sees it. The stored authHeader is the user's
+// credential for the TARGET site: the scan worker needs it, but nothing that leaves the server does,
+// so it is replaced by a flag saying one was supplied.
+export function toClientScan<T extends { authHeader?: string }>(scan: T): Omit<T, "authHeader"> & { hasAuthHeader: boolean } {
+  const { authHeader, ...rest } = scan;
+  return { ...rest, hasAuthHeader: Boolean(authHeader) };
+}
+
 export function registerScanRoutes(app: express.Express, ctx: RouteContext) {
   const { requireAuth, getUserId, processScanJob } = ctx;
 
@@ -162,12 +170,12 @@ export function registerScanRoutes(app: express.Express, ctx: RouteContext) {
       (await db.enqueueScanJob(scan.id, { allowActiveProbes, allowAggressiveProbes }));
     }
 
-    res.json({ status: "ok", scan });
+    res.json({ status: "ok", scan: toClientScan(scan) });
   }));
 
   app.get("/api/scans", requireAuth, asyncHandler(async (req, res) => {
     const scansList = await Promise.all((await db.listScans(getUserId(req))).map(async (s) => (await db.getScanWithSuppressedFindings(s))));
-    res.json({ scans: scansList });
+    res.json({ scans: scansList.map(toClientScan) });
   }));
 
   // User-initiated cancellation. Only valid while the scan is still in
@@ -178,7 +186,7 @@ export function registerScanRoutes(app: express.Express, ctx: RouteContext) {
     if (!scan) {
       return res.status(409).json({ status: "error", message: "This scan can no longer be canceled — it may already be complete, failed, or not exist." });
     }
-    res.json({ status: "ok", scan });
+    res.json({ status: "ok", scan: toClientScan(scan) });
   }));
 
   // Clear the caller's entire scan history — a deliberate "start fresh". Only
@@ -196,7 +204,7 @@ export function registerScanRoutes(app: express.Express, ctx: RouteContext) {
       return res.status(404).json({ status: "error", message: "Scan not found" });
     }
     scan = (await db.getScanWithSuppressedFindings(scan));
-    res.json({ scan });
+    res.json({ scan: toClientScan(scan) });
   }));
 
   // Live event feed for the real-time scan ticker. The client polls this with a

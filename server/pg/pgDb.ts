@@ -12,7 +12,7 @@ import type {
   User, Scan, CreditTransaction, ApiKey, Finding, SuppressionRule, MonitoredTarget,
   DomainVerification, OobEvent, NmapScan, AutofixSession,
 } from "../../src/types.js";
-import { hashToken, maskKey, sealSecret, openSecret } from "../dbCrypto.js";
+import { hashToken, maskKey, sealSecret, sealForStorage, openSecret } from "../dbCrypto.js";
 import {
   LOGIN_CODE_MAX_ATTEMPTS,
   LOGIN_CODE_TTL_MS,
@@ -334,7 +334,7 @@ export class PostgresDb implements Db {
   async createScan(userId: string, url: string, authHeader?: string): Promise<Scan> {
     const id = "scan_" + crypto.randomBytes(8).toString("hex");
     const now = new Date().toISOString();
-    await this.run("INSERT INTO scans (id, userId, url, authHeader, status, createdAt) VALUES (?, ?, ?, ?, ?, ?)", [id, userId, url, authHeader ?? null, "queued", now]);
+    await this.run("INSERT INTO scans (id, userId, url, authHeader, status, createdAt) VALUES (?, ?, ?, ?, ?, ?)", [id, userId, url, sealForStorage(authHeader), "queued", now]);
     return (await this.getScan(id))!;
   }
   async deleteAllScans(userId: string): Promise<number> {

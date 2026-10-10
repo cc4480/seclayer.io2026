@@ -65,6 +65,23 @@ export function sealSecret(raw: string): string {
   return `${SEAL_PREFIX}${iv.toString("base64")}.${tag.toString("base64")}.${ct.toString("base64")}`;
 }
 
+/**
+ * Seal a credential for storage, or store it as-is where no key is configured and that is acceptable.
+ *
+ * A scan's authHeader is the user's own Bearer, Basic or Cookie credential for the TARGET site, so it
+ * must not sit in cleartext in every database dump and backup. In production a missing key is an
+ * error, never a silent fall back to plaintext; outside production (local dev, tests) a missing key
+ * keeps working, as the sign-in flow does without an email provider.
+ */
+export function sealForStorage(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  if (isEncryptionConfigured()) return sealSecret(raw);
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("ENCRYPTION_KEY is not set — refusing to store a credential in cleartext");
+  }
+  return raw;
+}
+
 export function isSealed(stored: string): boolean {
   return stored.startsWith(SEAL_PREFIX);
 }

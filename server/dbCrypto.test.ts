@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { sealSecret, openSecret, isSealed, isEncryptionConfigured, maskKey, hashToken } from './dbCrypto.js';
+import { sealSecret, sealForStorage, openSecret, isSealed, isEncryptionConfigured, maskKey, hashToken } from './dbCrypto.js';
 
 const KEY = crypto.randomBytes(32).toString('base64');
 
@@ -76,4 +76,26 @@ test('a wrong-length ENCRYPTION_KEY fails loudly at seal time', () => {
 test('maskKey and hashToken are unchanged by the new helpers', () => {
   assert.equal(maskKey('sk-abcdefghijklmnopqrstuvwxyz'), 'sk-abcdefghi…wxyz');
   assert.equal(hashToken('x'), crypto.createHash('sha256').update('x').digest('hex'));
+});
+
+test('sealForStorage seals when a key is configured and passes through nothing for an empty value', () => {
+  withKey(KEY, () => {
+    const sealed = sealForStorage('Bearer abc.def.ghi')!;
+    assert.ok(isSealed(sealed));
+    assert.equal(openSecret(sealed), 'Bearer abc.def.ghi');
+    assert.equal(sealForStorage(undefined), null);
+    assert.equal(sealForStorage(''), null);
+  });
+});
+
+test('sealForStorage refuses to store a credential in cleartext in production, and allows it elsewhere', () => {
+  const prev = process.env.NODE_ENV;
+  try {
+    process.env.NODE_ENV = 'production';
+    withKey(undefined, () => assert.throws(() => sealForStorage('Bearer x'), /ENCRYPTION_KEY/));
+    process.env.NODE_ENV = 'test';
+    withKey(undefined, () => assert.equal(sealForStorage('Bearer x'), 'Bearer x'));
+  } finally {
+    if (prev === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = prev;
+  }
 });
