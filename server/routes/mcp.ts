@@ -134,8 +134,8 @@ export function registerMcpRoutes(app: express.Express, ctx: RouteContext) {
   // Retrieval is READ-ONLY: it never runs the pipeline and never spends a
   // credit, so an agent can review results it already paid for (and check scan
   // status/history) without launching a new scan. Authenticated by the same API
-  // key as the scan endpoint, accepted in the X-API-Key header or an apiKey
-  // query param. Its own lighter limiter (distinct keyPrefix) so cheap reads
+  // key as the scan endpoint, accepted ONLY in the X-API-Key header: a key in a URL is
+  // written to every proxy, CDN and platform request log along the way. Its own lighter limiter (distinct keyPrefix) so cheap reads
   // don't share the heavy scan budget.
   const mcpReadLimiter = rateLimit({
     windowMs: 60 * 1000,
@@ -145,16 +145,24 @@ export function registerMcpRoutes(app: express.Express, ctx: RouteContext) {
   });
 
   const keyOwner = async (req: express.Request) => {
-    const key = (req.header("x-api-key") || req.query.apiKey || "").toString().trim();
+    const key = (req.header("x-api-key") || "").toString().trim();
     return key ? (await db.validateApiKey(key)) : null;
+  };
+
+  // The query-string form used to be accepted. Refused outright, with the reason, rather than
+  // ignored: ignoring it would answer 401 "invalid key" to someone whose key is fine, and the
+  // key has already been logged by the time it arrives, so they should rotate it.
+  const refuseQueryKey: express.RequestHandler = (req, res, next) => {
+    if (req.query.apiKey === undefined) return next();
+    res.status(400).json({ error: "Send the API key in the X-API-Key header. Keys in the query string are no longer accepted because URLs are logged; rotate any key that was sent this way." });
   };
 
   // List this key owner's recent scans (compact: no findings bodies), newest
   // first — so an agent can find the id of a scan to fetch in full below.
-  app.get("/api/mcp/scans", mcpReadLimiter, asyncHandler(async (req, res) => {
+  app.get("/api/mcp/scans", mcpReadLimiter, refuseQueryKey, asyncHandler(async (req, res) => {
     const user = await keyOwner(req);
     if (!user) {
-      return res.status(401).json({ error: "Invalid or missing API key. Pass it in the X-API-Key header or the apiKey query parameter." });
+      return res.status(401).json({ error: "Invalid or missing API key. Pass it in the X-API-Key header." });
     }
     const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 100);
     const scans = (await db.listScans(user.id)).slice(0, limit).map((s) => ({
@@ -173,10 +181,10 @@ export function registerMcpRoutes(app: express.Express, ctx: RouteContext) {
   // /api/mcp/scan returns, so an agent (and the MCP formatter) can consume a
   // retrieved report identically to a freshly-run one. Suppression is applied
   // and the score recalculated via the shared read-model.
-  app.get("/api/mcp/scans/:id", mcpReadLimiter, asyncHandler(async (req, res) => {
+  app.get("/api/mcp/scans/:id", mcpReadLimiter, refuseQueryKey, asyncHandler(async (req, res) => {
     const user = await keyOwner(req);
     if (!user) {
-      return res.status(401).json({ error: "Invalid or missing API key. Pass it in the X-API-Key header or the apiKey query parameter." });
+      return res.status(401).json({ error: "Invalid or missing API key. Pass it in the X-API-Key header." });
     }
     const raw = (await db.getScan(req.params.id));
     // 404 (not 403) when the scan isn't this owner's, so an id can't probe existence.

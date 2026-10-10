@@ -196,6 +196,22 @@ test('GET /api/mcp/scans/:id returns a completed report, 404s across users, and 
   });
 });
 
+test('an API key in the query string is refused with the reason, never honoured', async () => {
+  const owner = (await db.getOrCreateUser(`mcp-qs-owner-${Date.now()}@test.io`));
+  const { rawKey } = (await db.generateApiKey(owner.id));
+  await withMcpApp(async (base) => {
+    for (const path of ['/api/mcp/scans', '/api/mcp/scans/scan_x']) {
+      const res = await fetch(`${base}${path}?apiKey=${rawKey}`);
+      assert.equal(res.status, 400, path);
+      const body = await res.json();
+      assert.match(body.error, /X-API-Key header/);
+      assert.ok(!JSON.stringify(body).includes(rawKey), 'the key is never echoed back');
+    }
+    // The header still works.
+    assert.equal((await fetch(`${base}/api/mcp/scans`, { headers: { 'X-API-Key': rawKey } })).status, 200);
+  });
+});
+
 test('POST /api/mcp/scan is rate-limited per caller', async () => {
   // Regression test: this endpoint used to have no rateLimit() at all, unlike
   // every other scan-launching route, so a caller could burst unlimited
