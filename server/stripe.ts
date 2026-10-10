@@ -71,17 +71,21 @@ export interface CheckoutCompletion {
   sessionId: string;
 }
 
-// Verifies a webhook payload and, for a completed & paid checkout, returns the
-// credit grant to apply. Returns null for other event types. Throws on an
-// invalid signature so the caller can respond 400.
-export function parseWebhookEvent(rawBody: Buffer, signature: string | undefined): CheckoutCompletion | null {
+function verifiedEvent(rawBody: Buffer, signature: string | undefined): Stripe.Event {
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!secret) throw new Error('Stripe webhook secret (STRIPE_WEBHOOK_SECRET) is not configured.');
   if (!signature) throw new Error('Missing Stripe-Signature header.');
+  return getStripe().webhooks.constructEvent(rawBody, signature, secret);
+}
 
-  const event = getStripe().webhooks.constructEvent(rawBody, signature, secret);
+// A Checkout session that finished and is PAID. Card payments are paid when
+// checkout.session.completed arrives; delayed methods (bank debits and the like, if they are ever
+// enabled in the dashboard) complete unpaid and only become paid on async_payment_succeeded, so a
+// grant has to listen for both or those customers pay and never get their credits.
+const GRANT_EVENTS = new Set(['checkout.session.completed', 'checkout.session.async_payment_succeeded']);
 
-  if (event.type !== 'checkout.session.completed') return null;
+function grantFromEvent(event: Stripe.Event): CheckoutCompletion | null {
+  if (!GRANT_EVENTS.has(event.type)) return null;
 
   const session = event.data.object as Stripe.Checkout.Session;
   if (session.payment_status !== 'paid') return null;
@@ -91,4 +95,59 @@ export function parseWebhookEvent(rawBody: Buffer, signature: string | undefined
   if (!userId || !Number.isFinite(credits) || credits <= 0) return null;
 
   return { userId, credits, sessionId: session.id };
+}
+
+// Verifies a webhook payload and, for a completed & paid checkout, returns the
+// credit grant to apply. Returns null for other event types. Throws on an
+// invalid signature so the caller can respond 400.
+export function parseWebhookEvent(rawBody: Buffer, signature: string | undefined): CheckoutCompletion | null {
+  return grantFromEvent(verifiedEvent(rawBody, signature));
+}
+
+export type WebhookAction =
+  | ({ kind: 'grant' } & CheckoutCompletion)
+  | { kind: 'reverse'; sessionId: string; reason: 'refund' | 'dispute' };
+
+// Finds the Checkout session that took a payment, so a refund or dispute on the payment can be
+// traced back to the credits it bought.
+export type SessionLookup = (paymentIntentId: string) => Promise<string | null>;
+
+const lookupSessionByPaymentIntent: SessionLookup = async (paymentIntentId) => {
+  const found = await getStripe().checkout.sessions.list({ payment_intent: paymentIntentId, limit: 1 });
+  return found.data[0]?.id ?? null;
+};
+
+const paymentIntentId = (v: string | { id: string } | null | undefined): string | null =>
+  typeof v === 'string' ? v : v?.id ?? null;
+
+// Everything the webhook acts on: a paid checkout grants credits; a FULL refund or a dispute takes
+// them back. A partial refund is deliberately left alone: there is no sensible fraction of a credit
+// pack to reverse, and a person can settle that by hand. Throws on a bad signature (respond 400)
+// and when the session lookup fails (respond 5xx so Stripe retries).
+export async function parseWebhookAction(
+  rawBody: Buffer,
+  signature: string | undefined,
+  lookup: SessionLookup = lookupSessionByPaymentIntent,
+): Promise<WebhookAction | null> {
+  const event = verifiedEvent(rawBody, signature);
+
+  const grant = grantFromEvent(event);
+  if (grant) return { kind: 'grant', ...grant };
+
+  let pi: string | null = null;
+  let reason: 'refund' | 'dispute';
+  if (event.type === 'charge.refunded') {
+    const charge = event.data.object as Stripe.Charge;
+    if (!charge.refunded) return null;
+    pi = paymentIntentId(charge.payment_intent);
+    reason = 'refund';
+  } else if (event.type === 'charge.dispute.created') {
+    pi = paymentIntentId((event.data.object as Stripe.Dispute).payment_intent);
+    reason = 'dispute';
+  } else {
+    return null;
+  }
+  if (!pi) return null;
+  const sessionId = await lookup(pi);
+  return sessionId ? { kind: 'reverse', sessionId, reason } : null;
 }

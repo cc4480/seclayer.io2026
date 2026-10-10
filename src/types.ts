@@ -165,7 +165,7 @@ export interface CreditTransaction {
   id: string;
   userId: string;
   amount: number; // e.g. +5, -1
-  type: 'purchase' | 'scan_debit';
+  type: 'purchase' | 'scan_debit' | 'refund';
   stripeSessionId?: string;
   createdAt: string;
 }

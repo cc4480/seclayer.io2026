@@ -419,3 +419,33 @@ test('a scan\'s authHeader is sealed at rest and opened for the worker', async (
     if (prev === undefined) delete process.env.ENCRYPTION_KEY; else process.env.ENCRYPTION_KEY = prev;
   }
 });
+
+test('grantStripePurchase credits a paid session once, however many times and however concurrently it is delivered', async () => {
+  const u = (await db.getOrCreateUser('grant-once@test.io'));
+  const before = (await db.getUser(u.id))!.credits;
+  const results = await Promise.all(Array.from({ length: 6 }, () => db.grantStripePurchase(u.id, 5, 'cs_test_once')));
+  assert.equal(results.filter((r) => r === 'granted').length, 1);
+  assert.equal(results.filter((r) => r === 'duplicate').length, 5);
+  assert.equal((await db.getUser(u.id))!.credits, before + 5);
+  assert.equal(await db.grantStripePurchase('no-such-user', 5, 'cs_test_orphan'), 'no_user');
+});
+
+test('reverseStripePurchase takes a purchase back once, never below zero, and ignores unknown sessions', async () => {
+  const u = (await db.getOrCreateUser('reverse@test.io'));
+  const before = (await db.getUser(u.id))!.credits;
+  await db.grantStripePurchase(u.id, 5, 'cs_test_reverse');
+  assert.equal(await db.reverseStripePurchase('cs_test_reverse'), 'reversed');
+  assert.equal((await db.getUser(u.id))!.credits, before);
+  assert.equal(await db.reverseStripePurchase('cs_test_reverse'), 'already');
+  assert.equal(await db.reverseStripePurchase('cs_test_unknown'), 'none');
+  assert.equal((await db.getUser(u.id))!.credits, before, 'a second reversal does not take more');
+});
+
+test('the unique index makes a second purchase row for one session impossible at the database', async () => {
+  assert.equal(await db.ensureStripeSessionIndex(), true);
+  const u = (await db.getOrCreateUser('index@test.io'));
+  await db.addCredits(u.id, 5, 'purchase', 'cs_test_index');
+  await assert.rejects(() => db.addCredits(u.id, 5, 'purchase', 'cs_test_index'), /UNIQUE/i);
+  // A refund row for the same session is a different type and is allowed.
+  await db.addCredits(u.id, -5, 'refund', 'cs_test_index');
+});

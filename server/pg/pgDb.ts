@@ -118,7 +118,7 @@ export class PostgresDb implements Db {
   // composed inside another transaction (recoverStuckScans/cancelScan refund a
   // credit atomically with the status change). Public addCredits wraps it in its
   // own transaction. Mirrors SqliteDb.addCredits' body exactly.
-  private async _addCreditsWithin(q: PgQueryable, userId: string, amount: number, type: "purchase" | "scan_debit", stripeSessionId?: string): Promise<void> {
+  private async _addCreditsWithin(q: PgQueryable, userId: string, amount: number, type: "purchase" | "scan_debit" | "refund", stripeSessionId?: string): Promise<void> {
     // FOR UPDATE: this is a read-modify-write of an absolute balance, so a
     // concurrent refund, debit or webhook grant must wait rather than have its
     // change overwritten (lost update).
@@ -279,7 +279,7 @@ export class PostgresDb implements Db {
     });
     return (await this.getUser(id))!;
   }
-  async addCredits(userId: string, amount: number, type: "purchase" | "scan_debit", stripeSessionId?: string): Promise<User> {
+  async addCredits(userId: string, amount: number, type: "purchase" | "scan_debit" | "refund", stripeSessionId?: string): Promise<User> {
     await this.tx((q) => this._addCreditsWithin(q, userId, amount, type, stripeSessionId));
     return (await this.getUser(userId))!;
   }
@@ -301,6 +301,38 @@ export class PostgresDb implements Db {
   }
   async hasTransactionForSession(sessionId: string): Promise<boolean> {
     return !!(await this.get("SELECT 1 FROM transactions WHERE stripeSessionId = ? LIMIT 1", [sessionId]));
+  }
+
+  // See SqliteDb.grantStripePurchase. Locking the user's row first serialises every grant for that
+  // user, so a second delivery of the same event waits, then finds the first one's row and stops.
+  async grantStripePurchase(userId: string, credits: number, sessionId: string): Promise<"granted" | "duplicate" | "no_user"> {
+    return this.tx(async (q) => {
+      const user = rowToUser(await this.get("SELECT * FROM users WHERE id = ? FOR UPDATE", [userId], q));
+      if (!user) return "no_user" as const;
+      if (await this.get("SELECT 1 FROM transactions WHERE stripeSessionId = ? AND type = 'purchase' LIMIT 1", [sessionId], q)) return "duplicate" as const;
+      await this._addCreditsWithin(q, userId, credits, "purchase", sessionId);
+      return "granted" as const;
+    });
+  }
+
+  async reverseStripePurchase(sessionId: string): Promise<"reversed" | "none" | "already"> {
+    return this.tx(async (q) => {
+      const grant = await this.get("SELECT userId, amount FROM transactions WHERE stripeSessionId = ? AND type = 'purchase' LIMIT 1", [sessionId], q) as { userId: string; amount: number } | undefined;
+      if (!grant) return "none" as const;
+      await this.get("SELECT id FROM users WHERE id = ? FOR UPDATE", [grant.userId], q);
+      if (await this.get("SELECT 1 FROM transactions WHERE stripeSessionId = ? AND type = 'refund' LIMIT 1", [sessionId], q)) return "already" as const;
+      await this._addCreditsWithin(q, grant.userId, -Number(grant.amount), "refund", sessionId);
+      return "reversed" as const;
+    });
+  }
+
+  async ensureStripeSessionIndex(): Promise<boolean> {
+    try {
+      await this.pool.query("CREATE UNIQUE INDEX IF NOT EXISTS idx_tx_stripe_purchase ON transactions(stripeSessionId) WHERE stripeSessionId IS NOT NULL AND type = 'purchase'");
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   // --- Scans ----------------------------------------------------------------

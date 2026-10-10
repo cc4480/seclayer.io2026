@@ -8,7 +8,7 @@ import { db } from './server/db.js';
 import { buildId, config, validateConfigOnBoot } from './server/config.js';
 import { verifySvixSignature } from './server/svixSignature.js';
 import { suppressionForEvent } from './server/emailSuppression.js';
-import { parseWebhookEvent } from './server/stripe.js';
+import { parseWebhookAction } from './server/stripe.js';
 import { createOobCollaborator } from './server/oob.js';
 import { makeProcessScanJob, startScanQueueWorker, startStuckScanSweeper } from './server/scanWorker.js';
 import { processNmapScanJob } from './server/nmapWorker.js';
@@ -59,6 +59,12 @@ async function startServer() {
   // existed, the schema was only present because a migration script had been
   // run by hand once, so a fresh environment came up with no tables at all.
   await db.applySchema();
+
+  // Backstop for the Stripe grant's idempotency: at most one purchase row per Checkout session. Not
+  // fatal if it cannot be created (an existing duplicate), but loud, because that is a double grant.
+  if (!(await db.ensureStripeSessionIndex())) {
+    console.error('[db] Could not create the unique index on purchase Stripe sessions — the transactions table already holds a duplicate. Find the transactions rows of type purchase that share a stripeSessionId, reconcile them, and restart.');
+  }
 
   const runsWorkers = config.role !== 'web';
   if (runsWorkers) {
@@ -126,19 +132,24 @@ async function startServer() {
   // is registered before the JSON body parser. Credits are granted only here,
   // on a verified, paid checkout.session.completed event.
   app.post('/api/webhooks/stripe', express.raw({ type: 'application/json' }), asyncHandler(async (req, res) => {
-    let completion;
+    let action;
     try {
-      completion = parseWebhookEvent(req.body as Buffer, req.headers['stripe-signature'] as string | undefined);
+      action = await parseWebhookAction(req.body as Buffer, req.headers['stripe-signature'] as string | undefined);
     } catch (err: any) {
-      console.warn('[stripe] Webhook verification failed:', err?.message || err);
-      return res.status(400).json({ error: `Webhook Error: ${err?.message || 'invalid signature'}` });
+      // A bad signature is the sender's fault (400). Anything else here is a failure to look the
+      // payment up at Stripe, which Stripe should retry (500), not give up on.
+      const bad = /signature|webhook secret/i.test(err?.message || '');
+      console.warn('[stripe] Webhook could not be processed:', err?.message || err);
+      return res.status(bad ? 400 : 500).json({ error: `Webhook Error: ${bad ? (err?.message || 'invalid signature') : 'could not process the event'}` });
     }
-    if (completion && !(await db.hasTransactionForSession(completion.sessionId))) {
-      const user = (await db.getUser(completion.userId));
-      if (user) {
-        (await db.addCredits(user.id, completion.credits, 'purchase', completion.sessionId));
-        console.log(`[stripe] Granted ${completion.credits} credits to ${user.id} (session ${completion.sessionId}).`);
-      }
+    if (action?.kind === 'grant') {
+      // One atomic step: a duplicate delivery finds the first one's row and stops.
+      const result = await db.grantStripePurchase(action.userId, action.credits, action.sessionId);
+      if (result === 'granted') console.log(`[stripe] Granted ${action.credits} credits to ${action.userId} (session ${action.sessionId}).`);
+      else if (result === 'no_user') console.error(`[stripe] PAID session ${action.sessionId} names user ${action.userId}, who does not exist — credits NOT granted; refund or credit by hand.`);
+    } else if (action?.kind === 'reverse') {
+      const result = await db.reverseStripePurchase(action.sessionId);
+      console.log(`[stripe] ${action.reason} on session ${action.sessionId}: credits ${result}.`);
     }
     res.json({ received: true });
   }));

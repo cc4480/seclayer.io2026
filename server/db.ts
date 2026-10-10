@@ -247,7 +247,7 @@ class SqliteDb {
   // be composed inside a larger better-sqlite3 transaction (recoverStuckScans,
   // cancelScan, and their nmap twins refund a credit atomically with the status
   // write). The public async addCredits wraps this in its own transaction.
-  private _addCreditsSync(userId: string, amount: number, type: 'purchase' | 'scan_debit', stripeSessionId?: string): User {
+  private _addCreditsSync(userId: string, amount: number, type: 'purchase' | 'scan_debit' | 'refund', stripeSessionId?: string): User {
     const user = rowToUser(this.db.prepare('SELECT * FROM users WHERE id = ?').get(userId));
     if (!user) throw new Error('User not found');
     const newCredits = Math.max(0, user.credits + amount);
@@ -258,7 +258,7 @@ class SqliteDb {
     return rowToUser(this.db.prepare('SELECT * FROM users WHERE id = ?').get(userId))!;
   }
 
-  async addCredits(userId: string, amount: number, type: 'purchase' | 'scan_debit', stripeSessionId?: string): Promise<User> {
+  async addCredits(userId: string, amount: number, type: 'purchase' | 'scan_debit' | 'refund', stripeSessionId?: string): Promise<User> {
     const tx = this.db.transaction(() => this._addCreditsSync(userId, amount, type, stripeSessionId));
     return tx();
   }
@@ -286,6 +286,43 @@ class SqliteDb {
   // session was already recorded, so retries never grant duplicate credits.
   async hasTransactionForSession(sessionId: string): Promise<boolean> {
     return !!this.db.prepare('SELECT 1 FROM transactions WHERE stripeSessionId = ? LIMIT 1').get(sessionId);
+  }
+
+  // Credits a paid Checkout session exactly once. The duplicate check and the grant are ONE
+  // transaction: checking with hasTransactionForSession and then calling addCredits left a gap in
+  // which two deliveries of the same event (Stripe retries, and there are several replicas) could
+  // both pass the check and both grant.
+  async grantStripePurchase(userId: string, credits: number, sessionId: string): Promise<'granted' | 'duplicate' | 'no_user'> {
+    return this.db.transaction((): 'granted' | 'duplicate' | 'no_user' => {
+      if (this.db.prepare("SELECT 1 FROM transactions WHERE stripeSessionId = ? AND type = 'purchase' LIMIT 1").get(sessionId)) return 'duplicate';
+      if (!this.db.prepare('SELECT 1 FROM users WHERE id = ?').get(userId)) return 'no_user';
+      this._addCreditsSync(userId, credits, 'purchase', sessionId);
+      return 'granted';
+    })();
+  }
+
+  // Takes back the credits a Checkout session granted, once, after a refund or a dispute. The
+  // balance is clamped at zero, so credits already spent are not clawed back below nothing.
+  async reverseStripePurchase(sessionId: string): Promise<'reversed' | 'none' | 'already'> {
+    return this.db.transaction((): 'reversed' | 'none' | 'already' => {
+      const grant = this.db.prepare("SELECT userId, amount FROM transactions WHERE stripeSessionId = ? AND type = 'purchase' LIMIT 1").get(sessionId) as { userId: string; amount: number } | undefined;
+      if (!grant) return 'none';
+      if (this.db.prepare("SELECT 1 FROM transactions WHERE stripeSessionId = ? AND type = 'refund' LIMIT 1").get(sessionId)) return 'already';
+      this._addCreditsSync(grant.userId, -grant.amount, 'refund', sessionId);
+      return 'reversed';
+    })();
+  }
+
+  // Database-level backstop for the above: at most one purchase row per Checkout session. Created at
+  // boot rather than in the schema so a database that already holds a duplicate cannot stop the app
+  // from starting; returns false (and the caller logs) in that case.
+  async ensureStripeSessionIndex(): Promise<boolean> {
+    try {
+      this.db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_tx_stripe_purchase ON transactions(stripeSessionId) WHERE stripeSessionId IS NOT NULL AND type = 'purchase'");
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   // --- Scans ---

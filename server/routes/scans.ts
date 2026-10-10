@@ -45,7 +45,7 @@ function sanitizeLoginCredentials(raw: any): LoginCredentials | undefined {
 // The scan as the owner's browser or an API client sees it. The stored authHeader is the user's
 // credential for the TARGET site: the scan worker needs it, but nothing that leaves the server does,
 // so it is replaced by a flag saying one was supplied.
-export function toClientScan<T extends { authHeader?: string }>(scan: T): Omit<T, "authHeader"> & { hasAuthHeader: boolean } {
+export function toClientScan<T extends object>(scan: T & { authHeader?: string }): Omit<T, "authHeader"> & { hasAuthHeader: boolean } {
   const { authHeader, ...rest } = scan;
   return { ...rest, hasAuthHeader: Boolean(authHeader) };
 }
