@@ -227,3 +227,32 @@ test("PostgresDb: cancel, recovery and nmap launch hold up under real concurrenc
     await pool.end().catch(() => {});
   }
 });
+
+// The Stripe grant's whole point: the same event delivered by several replicas at once credits once.
+test("PostgresDb: concurrent deliveries of one Stripe session grant exactly once, and a refund reverses it once", { skip: !DATABASE_URL }, async () => {
+  const pool = new pg.Pool({ connectionString: DATABASE_URL, ssl: SSL });
+  const db = new PostgresDb(pool as unknown as PgPool);
+  const email = `pgstripe+${Date.now()}@seclayer.test`;
+  const sessionId = `cs_pg_${Date.now()}`;
+  let userId = "";
+  try {
+    const u = await db.getOrCreateUser(email);
+    userId = u.id;
+    assert.equal(await db.ensureStripeSessionIndex(), true);
+
+    const results = await Promise.all(Array.from({ length: 8 }, () => db.grantStripePurchase(u.id, 5, sessionId)));
+    assert.equal(results.filter((r) => r === "granted").length, 1, "exactly one concurrent delivery may grant");
+    assert.equal((await db.getUser(u.id))!.credits, u.credits + 5);
+
+    const reversals = await Promise.all(Array.from({ length: 4 }, () => db.reverseStripePurchase(sessionId)));
+    assert.equal(reversals.filter((r) => r === "reversed").length, 1, "exactly one concurrent reversal may apply");
+    assert.equal((await db.getUser(u.id))!.credits, u.credits);
+
+    assert.equal(await db.grantStripePurchase("no-such-user", 5, `${sessionId}_x`), "no_user");
+  } finally {
+    await pool.query("DELETE FROM transactions WHERE userId = $1", [userId]).catch(() => {});
+    await pool.query("DELETE FROM api_keys WHERE userId = $1", [userId]).catch(() => {});
+    await pool.query("DELETE FROM users WHERE id = $1", [userId]).catch(() => {});
+    await pool.end().catch(() => {});
+  }
+});
