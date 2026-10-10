@@ -102,3 +102,31 @@ test("DISABLE_RATE_LIMITS applies in development only when explicitly 'true'", (
   assert.equal(configFlagUnder({ NODE_ENV: "development", DISABLE_RATE_LIMITS: "1" }), false);
   assert.equal(configFlagUnder({ NODE_ENV: "development", DISABLE_RATE_LIMITS: "" }), false);
 });
+
+import crypto from 'node:crypto';
+import { productionSecretProblems } from './config.js';
+
+const goodKey = crypto.randomBytes(32).toString('base64');
+
+test('production refuses to boot without a usable ENCRYPTION_KEY', () => {
+  const missing = productionSecretProblems({ ORIGIN_AUTH_SECRET: 'x' });
+  assert.equal(missing.critical, true);
+  assert.match(missing.warnings.join('\n'), /ENCRYPTION_KEY is required/);
+
+  const short = productionSecretProblems({ ENCRYPTION_KEY: Buffer.from('too short').toString('base64'), ORIGIN_AUTH_SECRET: 'x' });
+  assert.equal(short.critical, true);
+  assert.match(short.warnings.join('\n'), /32 bytes/);
+
+  const blank = productionSecretProblems({ ENCRYPTION_KEY: '   ', ORIGIN_AUTH_SECRET: 'x' });
+  assert.equal(blank.critical, true);
+});
+
+test('a missing ORIGIN_AUTH_SECRET is a loud warning, not a refusal', () => {
+  const r = productionSecretProblems({ ENCRYPTION_KEY: goodKey });
+  assert.equal(r.critical, false);
+  assert.match(r.warnings.join('\n'), /origin lock is OFF/);
+});
+
+test('a fully configured production environment has nothing to report', () => {
+  assert.deepEqual(productionSecretProblems({ ENCRYPTION_KEY: goodKey, ORIGIN_AUTH_SECRET: 'secret' }), { warnings: [], critical: false });
+});
