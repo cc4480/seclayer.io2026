@@ -39,6 +39,44 @@ test("resolveInRepo accepts the root itself and nested relative paths", async ()
   });
 });
 
+// A directory junction is used rather than a file symlink so this runs on Windows without privileges.
+test("a symbolic link inside the repo that leads outside it is rejected for read, list and edit", async () => {
+  await withTempRepo(async (repoRoot) => {
+    const outside = await fs.mkdtemp(path.join(os.tmpdir(), "seclayer-outside-"));
+    try {
+      await fs.writeFile(path.join(outside, "secret.txt"), "the CI runner's secret", "utf8");
+      await fs.symlink(outside, path.join(repoRoot, "docs"), "junction");
+
+      const read = await readFile(repoRoot, "docs/secret.txt");
+      assert.equal(read.ok, false);
+      assert.match(read.output, /symbolic link/);
+      assert.ok(!read.output.includes("CI runner"), "the outside content never comes back");
+
+      assert.equal((await listDir(repoRoot, "docs")).ok, false);
+
+      const edit = await editFile(repoRoot, "docs/secret.txt", "secret", "owned");
+      assert.equal(edit.ok, false);
+      assert.equal(await fs.readFile(path.join(outside, "secret.txt"), "utf8"), "the CI runner's secret", "nothing outside was written");
+
+      // And the ordinary cases still work next to it.
+      assert.equal((await readFile(repoRoot, "README.md")).ok, true);
+      assert.equal((await editFile(repoRoot, "README.md", "hello", "goodbye")).ok, true);
+    } finally {
+      await fs.rm(path.join(repoRoot, "docs"), { recursive: false, force: true }).catch(() => {});
+      await fs.rm(outside, { recursive: true, force: true });
+    }
+  });
+});
+
+test("a symlink that stays inside the repo is allowed", async () => {
+  await withTempRepo(async (repoRoot) => {
+    await fs.symlink(path.join(repoRoot, "src"), path.join(repoRoot, "lib"), "junction");
+    const read = await readFile(repoRoot, "lib/app.ts");
+    assert.equal(read.ok, true);
+    assert.match(read.output, /const port/);
+  });
+});
+
 test("readFile returns file content, rejects traversal, and reports a clean error for a missing file", async () => {
   await withTempRepo(async (repoRoot) => {
     const ok = await readFile(repoRoot, "README.md");
