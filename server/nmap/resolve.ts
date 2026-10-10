@@ -9,9 +9,8 @@
 // fresh immediately before each run rather than reusing a value resolved at
 // HTTP-launch time, for the same TOCTOU reason.
 import net from "node:net";
-import * as dns from "node:dns/promises";
 import { extractDomain } from "../domainVerify.js";
-import { firstBlockedAddress, isDevAllowedHostname } from "../ssrf.js";
+import { firstBlockedAddress, isDevAllowedHostname, resolveHostAddresses } from "../ssrf.js";
 
 export interface ResolvedNmapTarget {
   hostname: string;
@@ -39,11 +38,10 @@ export async function resolveNmapTarget(rawUrl: string): Promise<ResolvedNmapTar
     return { hostname, ip: hostname };
   }
 
-  const [v4, v6] = await Promise.all([
-    dns.resolve4(hostname).catch(() => [] as string[]),
-    dns.resolve6(hostname).catch(() => [] as string[]),
-  ]);
-  const candidates = [...v4, ...v6];
+  // The same resolver every other outbound request uses (the OS first, c-ares as the fallback). Raw
+  // c-ares queries alone are refused on hosts whose only nameserver is a local stub, which made
+  // every nmap scan fail to resolve a perfectly reachable target there.
+  const candidates = await resolveHostAddresses(hostname);
   if (candidates.length === 0) {
     throw new Error(`DNS resolution failed for "${hostname}".`);
   }
