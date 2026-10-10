@@ -6,7 +6,7 @@ import { db } from "../db.js";
 import { config } from "../config.js";
 import { rateLimit } from "../rateLimit.js";
 import { assertScanTargetSafe } from "../ssrf.js";
-import { activeProbesUnlocked } from "../activeProbeGate.js";
+import { nmapUnlocked } from "../activeProbeGate.js";
 import { killNmapProcess } from "../nmap/run.js";
 import * as scanEvents from "../scanEvents.js";
 import { asyncHandler } from "../asyncHandler.js";
@@ -62,10 +62,13 @@ export function registerNmapRoutes(app: express.Express, ctx: RouteContext) {
     // Hard authorization gate — no passive fallback exists for nmap (unlike
     // the AppSec scanner, which can run passive-only against an unverified
     // target), so this is a 403, matching the retest route's identical gate.
-    if (!(await activeProbesUnlocked(userId, url))) {
+    const gate = await nmapUnlocked(userId, url);
+    if (!gate.ok) {
       return res.status(403).json({
         status: "error",
-        message: "Verify ownership of this domain first — network reconnaissance requires proven ownership.",
+        message: gate.reason === "file_proof_missing"
+          ? "Network reconnaissance needs the verification FILE to be live on this domain right now: publish the token at /.well-known/seclayer-verification.txt over HTTPS. A DNS record alone proves the name, not the server it points at."
+          : "Verify ownership of this domain first — network reconnaissance requires proven ownership.",
       });
     }
 

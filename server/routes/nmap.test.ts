@@ -7,6 +7,9 @@ process.env.DB_PATH = ':memory:';
 process.env.FREE_MODE = 'false'; // exercise the paid credit flow
 const { db } = await import('../db.js');
 const { registerNmapRoutes } = await import('./nmap.js');
+const { overrideProofChecks } = await import('../activeProbeGate.js');
+// The route needs the verification FILE to be live; there is no real host here to serve it.
+overrideProofChecks({ txt: async () => false, file: async () => true, now: Date.now });
 
 // A literal public IP passes the SSRF guard with no DNS lookup.
 const SAFE_TARGET = 'https://93.184.216.34';
