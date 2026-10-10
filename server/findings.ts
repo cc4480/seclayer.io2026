@@ -387,6 +387,11 @@ function buildCookieFindings(diag: DiagnosticResult): Finding[] {
     // is absent: a session-named cookie is high; an unclassifiable one is medium
     // (which damps its score impact) since we can't confirm it carries session
     // state — but we still report it rather than risk under-reporting a real one.
+    // It is also rated LOW rather than medium: a name we cannot classify is
+    // usually a visitor or feature cookie, and at medium these were 29 of the
+    // 67 actionable findings in the 2026-09-30 verification run, nearly all on
+    // cookies holding no session. Session-named cookies stay medium, the same
+    // split secscan draws.
     const confidence: Finding["confidence"] = cls === "unknown" ? "medium" : "high";
 
     findings.push({
@@ -395,7 +400,7 @@ function buildCookieFindings(diag: DiagnosticResult): Finding[] {
       description: isSecureIssue
         ? `${issue}. A cookie without the Secure attribute can be transmitted over an unencrypted connection, where a network attacker could intercept it. If this cookie carries session or authentication state, that exposes the session to hijacking.`
         : `${issue}. A cookie without HttpOnly is readable by client-side JavaScript, so a cross-site scripting flaw elsewhere on the site could exfiltrate it. If this cookie carries session or authentication state, that raises the impact of any XSS to full session theft.`,
-      severity: "medium",
+      severity: cls === "unknown" ? "low" : "medium",
       confidence,
       fix: isSecureIssue
         ? "Add the Secure attribute to this cookie so it is only ever sent over HTTPS."

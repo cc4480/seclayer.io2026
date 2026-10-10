@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isSourceMap, extractScriptSrcs, extractSourceMappingUrls, consolidateSourceMaps } from './sourceMapProbe.js';
+import { isSourceMap, extractScriptSrcs, extractSourceMappingUrls, consolidateSourceMaps, embedsSourceText } from './sourceMapProbe.js';
 
 test('isSourceMap accepts a real Source Map v3 and rejects the SPA HTML fallback', () => {
   const real = JSON.stringify({ version: 3, file: 'app.js', sources: ['src/app.ts'], sourcesContent: ['const x=1'], mappings: 'AAAA,SAAS' });
@@ -43,4 +43,23 @@ test('several exposed maps collapse into one finding that still names every file
   for (const p of ['/a.js.map', '/e.js.map']) assert.ok(many[0].meta.description.includes(p));
   assert.equal(many[0].meta.severity, 'low');
   assert.deepEqual(consolidateSourceMaps([]), []);
+});
+
+test('a map without sourcesContent is described as file names only, not as the real code', () => {
+  const namesOnly = JSON.stringify({ version: 3, sources: ['src/App.tsx', 'src/api.ts'], names: [], mappings: 'AAAA' });
+  const withSource = JSON.stringify({ version: 3, sources: ['src/App.tsx'], sourcesContent: ['export const App = () => null;'], mappings: 'AAAA' });
+  const placeholders = JSON.stringify({ version: 3, sources: ['src/App.tsx'], sourcesContent: [null, ''], mappings: 'AAAA' });
+  assert.equal(embedsSourceText(namesOnly), false);
+  assert.equal(embedsSourceText(placeholders), false);
+  assert.equal(embedsSourceText(withSource), true);
+
+  const mk = (path: string, embedsSource: boolean) =>
+    ({ path, status: 200, exposed: true, embedsSource, meta: { title: 't', severity: 'low' as const, description: 'd', fix: 'f' } });
+  const none = consolidateSourceMaps([mk('/a.js.map', false), mk('/b.js.map', false)])[0];
+  assert.match(none.meta.description, /do not embed their contents/);
+  assert.doesNotMatch(none.meta.description, /your real code/);
+  const mixed = consolidateSourceMaps([mk('/a.js.map', true), mk('/b.js.map', false)])[0];
+  assert.match(mixed.meta.description, /1 of them embed the original source text/);
+  const all = consolidateSourceMaps([mk('/a.js.map', true), mk('/b.js.map', true)])[0];
+  assert.match(all.meta.description, /your real code/);
 });

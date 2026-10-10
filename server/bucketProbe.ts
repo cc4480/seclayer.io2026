@@ -109,6 +109,54 @@ export function classifyBucketListing(provider: BucketProvider, status: number, 
   return { open: true, sample: name ? name[1] : undefined };
 }
 
+// --- Attribution -------------------------------------------------------------
+// A bucket URL in a page is not evidence that the site owns the bucket: it may
+// be a third party's public dataset or a vendor's asset host, and a bucket
+// holding only images/css/js is public by design. Blaming the scanned site at
+// HIGH for either was a false accusation. Same rules as secscan
+// (storageOwnership.ts): weak evidence is hedged, never asserted.
+
+const STATIC_ASSET = /\.(?:png|jpe?g|gif|svg|webp|avif|ico|bmp|css|js|mjs|map|woff2?|ttf|otf|eot|mp4|webm|mp3|ogg|wav)$/i;
+
+// The site's brand label: "example" for www.example.co.uk or shop.example.com.
+function brandOf(host: string): string {
+  const labels = host.toLowerCase().replace(/^www\./, "").split(".");
+  const ccSecondLevel = labels.length >= 3 && labels[labels.length - 1].length === 2 &&
+    ["co", "com", "org", "net", "gov", "ac", "edu"].includes(labels[labels.length - 2]);
+  return (labels[labels.length - (ccSecondLevel ? 3 : 2)] ?? "").replace(/[^a-z0-9]/g, "");
+}
+
+// Evidence the bucket belongs to the scanned site: its name is the site's host,
+// or contains the site's brand label (4+ characters, so "app" or "web" never
+// count). Weak by design: without it the finding is hedged, not dropped.
+export function bucketLooksOwned(bucketName: string, targetHost: string): boolean {
+  const name = bucketName.toLowerCase();
+  const host = targetHost.toLowerCase().replace(/^www\./, "");
+  if (name === host || name === `www.${host}`) return true;
+  const brand = brandOf(targetHost);
+  return brand.length >= 4 && name.replace(/[^a-z0-9]/g, "").includes(brand);
+}
+
+// Object keys out of an S3/Azure XML listing or a GCS JSON listing.
+export function listedKeys(text: string): string[] {
+  const keys: string[] = [];
+  for (const m of text.matchAll(/<Key>([^<]*)<\/Key>/g)) keys.push(m[1]);
+  for (const m of text.matchAll(/<Blob>\s*<Name>([^<]*)<\/Name>/g)) keys.push(m[1]);
+  if (!keys.length) {
+    try {
+      const json = JSON.parse(text) as { items?: Array<{ name?: unknown }> };
+      for (const item of json.items ?? []) if (typeof item.name === "string") keys.push(item.name);
+    } catch { /* not JSON */ }
+  }
+  return keys;
+}
+
+// True when every listed file (folder placeholders aside) is a static asset.
+export function listsOnlyStaticAssets(keys: string[]): boolean {
+  const files = keys.filter((k) => !k.endsWith("/"));
+  return files.length > 0 && files.every((k) => STATIC_ASSET.test(k));
+}
+
 async function timedGet(url: string, headers: Record<string, string>): Promise<{ res: Response; text: string } | null> {
   const ctl = new AbortController();
   const id = setTimeout(() => ctl.abort(), 5000);
@@ -124,10 +172,12 @@ async function timedGet(url: string, headers: Record<string, string>): Promise<{
 
 // Probes each discovered bucket for anonymous listing. Returns an apiSec-shaped
 // finding on the first open bucket, else null. `refs` are pre-extracted by the
-// caller (see extractBucketUrls).
+// caller (see extractBucketUrls); `targetHost` is the scanned site's hostname,
+// used only to judge whether the bucket is plausibly the site's own.
 export async function probeOpenBuckets(
   refs: BucketRef[],
   headers: Record<string, string>,
+  targetHost = "",
 ): Promise<any | null> {
   const ua = headers["User-Agent"] || SCANNER_USER_AGENT;
   for (const ref of refs.slice(0, 4)) {
@@ -156,13 +206,38 @@ export async function probeOpenBuckets(
       capturedAt: new Date().toISOString(),
     };
 
+    const fix = `Remove the anonymous/public LIST (and, unless intended, READ) permission from this bucket. On S3, block public access and drop the "s3:ListBucket" grant to "*"/AllUsers; on GCS, remove "allUsers"/"allAuthenticatedUsers" from the bucket IAM; on Azure, set the container's public access level to "Private". Then confirm an unauthenticated list returns HTTP 403.`;
+    const enumerable = `anyone can enumerate the object keys in it${verdict.sample ? `, e.g. "${verdict.sample}"` : ""}`;
+    const base = { testName: `Public Cloud Storage Bucket Listing (${ref.display})`, payload: ref.listUrl, evidence };
+
+    // Static assets only (in the objects the listing returned): a bucket
+    // serving a site's images, scripts and fonts is public by design.
+    if (listsOnlyStaticAssets(listedKeys(r.text))) {
+      return {
+        ...base,
+        severity: "low",
+        confidence: "medium",
+        description: `The cloud storage bucket ${ref.display}, which this page loads from, allows an unauthenticated LIST of its objects, but every object the listing returned is a static asset (images, stylesheets, scripts, fonts or media), which is public by design. The listing only returns the first few objects, so confirm nothing private is stored further in.`,
+        fix: `If the bucket only ever holds public assets, this is fine to leave. Otherwise: ${fix}`,
+      };
+    }
+    // Nothing ties the bucket to this site: it may be a third party's public
+    // dataset or a vendor's asset host. Reported, hedged, never blamed.
+    const owned = ref.bucket.split("/").some((part) => bucketLooksOwned(part, targetHost));
+    if (!owned) {
+      return {
+        ...base,
+        severity: "low",
+        confidence: "medium",
+        description: `The cloud storage bucket ${ref.display} is referenced by this page and allows an unauthenticated LIST of its objects: ${enumerable}. Nothing ties the bucket to this site; it may be a third party's public dataset or a vendor's asset host. If it belongs to you, the permissive LIST permission is the flaw.`,
+        fix: `If this bucket is yours: ${fix} If it is a third party's, there is nothing to change on this site.`,
+      };
+    }
     return {
-      testName: `Public Cloud Storage Bucket Listing (${ref.display})`,
-      payload: ref.listUrl,
+      ...base,
       severity: verdict.sample ? "high" : "medium",
-      description: `The cloud storage bucket ${ref.display}, referenced by this application's own content, allows an unauthenticated LIST of its objects — anyone can enumerate every object key in it${verdict.sample ? `, e.g. "${verdict.sample}"` : ""}. (The bucket URL being public is expected; the permissive LIST permission is the flaw.) Enumerable keys often lead directly to readable objects.`,
-      fix: `Remove the anonymous/public LIST (and, unless intended, READ) permission from this bucket. On S3, block public access and drop the "s3:ListBucket" grant to "*"/AllUsers; on GCS, remove "allUsers"/"allAuthenticatedUsers" from the bucket IAM; on Azure, set the container's public access level to "Private". Then confirm an unauthenticated list returns HTTP 403.`,
-      evidence,
+      description: `The cloud storage bucket ${ref.display}, referenced by this application's own content, allows an unauthenticated LIST of its objects: ${enumerable}. (The bucket URL being public is expected; the permissive LIST permission is the flaw.) Enumerable keys often lead directly to readable objects.`,
+      fix,
     };
   }
   return null;

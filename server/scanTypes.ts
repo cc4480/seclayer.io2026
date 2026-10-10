@@ -30,11 +30,17 @@ export interface DiagnosticResult {
   url: string;
   scannedAt: string;
   responseStatus: number;
+  // Where the root request ended after redirects. sslSecure is judged from
+  // this, not from the URL as typed (see server/passiveScan.ts).
+  finalUrl?: string;
   sslSecure: boolean;
   // Negotiated protocol + certificate posture for an HTTPS target (undefined for
   // HTTP, or when the handshake couldn't be completed). See server/tlsProbe.ts.
   tls?: TlsObservation;
   headers: Record<string, string>;
+  // A Content-Security-Policy the root document delivers in a <meta> tag
+  // instead of a header. When set, CSP is not listed in missingHeaders.
+  metaCsp?: string;
   missingHeaders: string[];
   techLeaked: string[];
   probedPaths: Array<{

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ListChecks, ChevronDown, Lock } from 'lucide-react';
+import { ListChecks, ChevronDown, Lock, AlertTriangle } from 'lucide-react';
 import { Scan } from '../../types.js';
 
 // Full-transparency panel: exactly which check groups ran against this target and
@@ -13,7 +13,10 @@ export default function ScanCoveragePanel({ scan }: { scan: Scan }) {
   if (!coverage) return null;
 
   const ran = coverage.items.filter((i) => i.ran);
-  const skipped = coverage.items.filter((i) => !i.ran);
+  // Started but stopped with an error: shown apart from the gated groups so a
+  // missing result is never read as a clean one.
+  const failed = coverage.items.filter((i) => !i.ran && i.failed);
+  const skipped = coverage.items.filter((i) => !i.ran && !i.failed);
 
   return (
     <div className="bg-[#0c0c0e] border border-[#27272a] rounded-lg overflow-hidden">
@@ -48,10 +51,31 @@ export default function ScanCoveragePanel({ scan }: { scan: Scan }) {
             </ul>
           </div>
 
+          {failed.length > 0 && (
+            <div>
+              <p className="text-[9px] font-mono uppercase tracking-wider text-amber-400 mb-2 flex items-center gap-1">
+                <AlertTriangle className="w-3 h-3" /> Did not complete ({failed.length}) — results missing, not clean
+              </p>
+              <ul className="space-y-1.5">
+                {failed.map((i) => (
+                  <li key={i.label} className="flex items-start gap-2 text-[11px] font-mono">
+                    <span className="text-amber-400 shrink-0">!</span>
+                    <span className="text-[#52525b] tabular-nums w-8 shrink-0 text-right">{i.checks}</span>
+                    <span className="text-[#52525b] uppercase text-[9px] w-16 shrink-0 pt-0.5">{i.category}</span>
+                    <span className="text-zinc-300">
+                      {i.label}
+                      {i.note && <span className="text-[#71717a] italic"> — {i.note}</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {skipped.length > 0 && (
             <div>
               <p className="text-[9px] font-mono uppercase tracking-wider text-[#71717a] mb-2 flex items-center gap-1">
-                <Lock className="w-3 h-3" /> Not run ({skipped.length}) — available, gated
+                <Lock className="w-3 h-3" /> Not run ({skipped.length})
               </p>
               <ul className="space-y-1.5">
                 {skipped.map((i) => (

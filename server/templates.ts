@@ -11,6 +11,13 @@ import { Template } from "./templateEngine.js";
 
 const NOT_HTML = { type: "word" as const, words: ["<!doctype", "<html", "<head", "<body"], negative: true };
 
+// Archive signatures at the very start of the body ((?<![\s\S]) anchors to
+// offset 0; the engine compiles regexes multiline, so ^ would also match after
+// any newline). Bodies are decoded as text, so gzip's 0x8b byte arrives as
+// U+FFFD; both forms are accepted.
+const ZIP_MAGIC = "(?<![\\s\\S])PK\\x03\\x04";
+const GZIP_MAGIC = "(?<![\\s\\S])\\x1f(?:\\x8b|\\ufffd)\\x08";
+
 const RAW_TEMPLATES: Template[] = [
   {
     id: "spring-actuator-env",
@@ -39,14 +46,20 @@ const RAW_TEMPLATES: Template[] = [
     category: "DAST",
     confidence: "high",
     description:
-      "The Spring Boot Actuator health endpoint is publicly reachable, disclosing internal component status and aiding fingerprinting.",
-    fix: "Limit actuator exposure and authenticate management endpoints.",
+      "The Spring Boot Actuator health endpoint is publicly reachable with details switched on, disclosing the application's internal components (database, disk space, message brokers) and their status.",
+    fix: "Set management.endpoint.health.show-details to never (or when-authorized) and authenticate management endpoints.",
     requests: [
       {
         path: "/actuator/health",
+        // Spring Boot's DEFAULT answer is {"status":"UP"} and discloses
+        // nothing; it is what load balancers poll. Only a response carrying
+        // the per-component breakdown (show-details on) is a finding:
+        // "components" since Boot 2.2, "details" before it.
         matchers: [
           { type: "status", status: [200] },
-          { type: "word", words: ['"status":"UP"', '"status": "UP"'], condition: "or" },
+          { type: "regex", regex: '"status"\\s*:\\s*"(UP|DOWN|OUT_OF_SERVICE)"' },
+          { type: "word", words: ['"components"', '"details"'], condition: "or" },
+          NOT_HTML,
         ],
         matchersCondition: "and",
       },
@@ -87,7 +100,10 @@ const RAW_TEMPLATES: Template[] = [
         path: "/docker-compose.yml",
         matchers: [
           { type: "status", status: [200] },
-          { type: "word", words: ["services:", "image:", "version:"], condition: "or" },
+          // A compose file defines services, each from an image or a build.
+          // "version:" alone matched any plain-text status reply.
+          { type: "word", words: ["services:"] },
+          { type: "word", words: ["image:", "build:"], condition: "or" },
           NOT_HTML,
         ],
         matchersCondition: "and",
@@ -245,7 +261,11 @@ const RAW_TEMPLATES: Template[] = [
         path: "/telescope/requests",
         matchers: [
           { type: "status", status: [200] },
-          { type: "word", words: ["Telescope", "Laravel"], condition: "or" },
+          // Telescope's own bootstrap: its global config object and its
+          // published assets. "Laravel" alone matched any Laravel app whose
+          // catch-all route answers this path (the default <title> is
+          // "Laravel"), and a HIGH finding fired on the app's own home page.
+          { type: "word", words: ["window.Telescope", "/vendor/telescope/"], condition: "or" },
         ],
         matchersCondition: "and",
       },
@@ -461,9 +481,11 @@ const RAW_TEMPLATES: Template[] = [
     requests: [
       {
         path: "/backup.zip",
+        // The body must BE an archive: a 200 with a binary content type and
+        // an empty or error body was reported as a HIGH exposed backup.
         matchers: [
           { type: "status", status: [200] },
-          { type: "word", part: "header", words: ["application/zip", "application/x-zip", "application/octet-stream"], condition: "or" },
+          { type: "regex", regex: ZIP_MAGIC },
         ],
         matchersCondition: "and",
       },
@@ -471,7 +493,7 @@ const RAW_TEMPLATES: Template[] = [
         path: "/backup.tar.gz",
         matchers: [
           { type: "status", status: [200] },
-          { type: "word", part: "header", words: ["application/gzip", "application/x-gzip", "application/x-tar", "application/octet-stream"], condition: "or" },
+          { type: "regex", regex: GZIP_MAGIC },
         ],
         matchersCondition: "and",
       },
@@ -493,7 +515,10 @@ const RAW_TEMPLATES: Template[] = [
         path: "/.vscode/sftp.json",
         matchers: [
           { type: "status", status: [200] },
-          { type: "word", words: ['"password"', '"privateKeyPath"', '"host"'], condition: "or" },
+          // The extension's config names a host plus a login or a remote
+          // path. A JSON reply that merely echoes a "host" no longer counts.
+          { type: "word", words: ['"host"'] },
+          { type: "word", words: ['"username"', '"remotePath"', '"privateKeyPath"', '"password"'], condition: "or" },
           NOT_HTML,
         ],
         matchersCondition: "and",
@@ -579,7 +604,11 @@ const RAW_TEMPLATES: Template[] = [
         path: "/jolokia/list",
         matchers: [
           { type: "status", status: [200] },
-          { type: "word", words: ["jolokia", '"agent"', '"request"'], condition: "or" },
+          // A real /jolokia/list answers {"request":…,"value":{<MBean domains>}};
+          // every JVM registers the java.lang and JMImplementation domains. A
+          // generic JSON reply with a "request" key no longer counts.
+          { type: "word", words: ['"value"'] },
+          { type: "word", words: ['"java.lang"', '"JMImplementation"'], condition: "or" },
           NOT_HTML,
         ],
         matchersCondition: "and",
@@ -600,7 +629,9 @@ const RAW_TEMPLATES: Template[] = [
         path: "/actuator/configprops",
         matchers: [
           { type: "status", status: [200] },
-          { type: "word", words: ["contexts", "beans", "configProps", "prefix"], condition: "or" },
+          // The Boot 2+ shape: {"contexts":{<app>:{"beans":{<bean>:{"prefix":…}}}}}.
+          // Any one of these words alone matched unrelated JSON.
+          { type: "word", words: ['"contexts"', '"beans"', '"prefix"'], condition: "and" },
           NOT_HTML,
         ],
         matchersCondition: "and",
@@ -641,7 +672,9 @@ const RAW_TEMPLATES: Template[] = [
         path: "/rails/info/properties",
         matchers: [
           { type: "status", status: [200] },
-          { type: "word", words: ["Ruby version", "Rails version", "Middleware"], condition: "or" },
+          // The properties table always lists both versions. "Middleware"
+          // alone matched any page that uses the word.
+          { type: "word", words: ["Ruby version", "Rails version"], condition: "and" },
         ],
         matchersCondition: "and",
       },
@@ -693,18 +726,24 @@ const RAW_TEMPLATES: Template[] = [
   {
     id: "openapi-spec-exposed",
     name: "OpenAPI/Swagger Spec Exposed",
-    severity: "low",
+    // Informational, as in secscan: publishing an API spec is mainstream,
+    // intentional practice (secscan's 2026-09-12 audit found Cloudflare's and
+    // Vercel's public on purpose), and the endpoints it documents still
+    // enforce their own auth. It is only a problem when the API was meant to
+    // be internal.
+    severity: "info",
     category: "DAST",
     confidence: "high",
     description:
-      "A machine-readable OpenAPI/Swagger specification is publicly reachable, fully documenting the API surface for attackers.",
-    fix: "Restrict API specifications to authenticated/internal consumers in production.",
+      "A machine-readable OpenAPI/Swagger specification is publicly reachable. Publishing a spec is common and often intended; it describes the API surface rather than opening it. Confirm it is meant to be public.",
+    fix: "If this API is internal or admin-only, stop serving the specification publicly (or require authentication for it). If it is a public API, no change is needed.",
     requests: [
       {
         path: "/openapi.json",
         matchers: [
           { type: "status", status: [200] },
           { type: "word", words: ['"openapi"', '"swagger"'], condition: "or" },
+          { type: "word", words: ['"paths"'] },
           NOT_HTML,
         ],
         matchersCondition: "and",
@@ -713,7 +752,10 @@ const RAW_TEMPLATES: Template[] = [
         path: "/v2/api-docs",
         matchers: [
           { type: "status", status: [200] },
-          { type: "word", words: ['"swagger"', '"openapi"', '"paths"'], condition: "or" },
+          // A spec declares its version AND its paths; "paths" alone matched
+          // any JSON with that key.
+          { type: "word", words: ['"swagger"', '"openapi"'], condition: "or" },
+          { type: "word", words: ['"paths"'] },
           NOT_HTML,
         ],
         matchersCondition: "and",
@@ -875,7 +917,11 @@ const RAW_TEMPLATES: Template[] = [
         path: "/login",
         matchers: [
           { type: "status", status: [200] },
-          { type: "word", words: ["Grafana", "grafana-app"], condition: "or" },
+          // Grafana's own boot markers: window.grafanaBootData (v7+) and the
+          // grafana-app element/class (older). The bare word "Grafana" matched
+          // any /login page that mentions it, such as a monitoring product
+          // listing its integrations, and this template runs on every site.
+          { type: "word", words: ["grafanaBootData", "grafana-app"], condition: "or" },
         ],
         matchersCondition: "and",
       },

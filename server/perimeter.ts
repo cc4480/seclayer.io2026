@@ -9,6 +9,7 @@ import { SCANNER_USER_AGENT } from "./config.js";
 import type { Severity } from "../src/types.js";
 import { safeFetch, resolveIpv4 } from "./ssrf.js";
 import { looksLikeHtml } from "./evidence.js";
+import { isLikelyPlaceholderSecret } from "./fpFilters.js";
 import crypto from "crypto";
 import * as dns from "dns/promises";
 
@@ -23,6 +24,59 @@ export interface SensitiveProbe {
   meta?: { title: string; severity: Severity; description: string; fix: string };
 }
 
+const CONFIG_SECRET_KEY = /^(password|secret|api[_-]?key|private[_-]?key)$/i;
+// Keys meant to be shipped to browsers: Stripe and Mapbox publishable keys
+// exist to be public. Finding one in a front end's config.json discloses
+// nothing.
+const PUBLISHABLE_KEY = /^(pk_(live|test)_[0-9A-Za-z]{8,}|pk\.[0-9A-Za-z._-]{20,})$/;
+// A Google API key (AIza…) is public by design inside a Firebase web config,
+// where it only identifies the project and access is enforced by security
+// rules. The same format is also used for billable keys (Gemini, unrestricted
+// Maps), so it is only exempt when its object carries Firebase's own fields.
+const GOOGLE_API_KEY = /^AIza[0-9A-Za-z_-]{35}$/;
+const FIREBASE_CONFIG_FIELD = /^(authDomain|projectId|messagingSenderId|appId|storageBucket)$/;
+// Values that stand in for a credential rather than being one: filler, empty
+// markers and references to where the real value comes from.
+const NOT_A_VALUE = /^(\*+|x+|-+|null|none|n\/a|undefined|true|false)$|^\$\{.*\}$|^%[^%]+%$|^<[^>]*>$|^\{\{.*\}\}$|process\.env|^env:/i;
+
+// Whether a served config.json actually holds a credential. Only the key
+// names used to be checked, so a public Firebase web config ("apiKey") or a
+// password-POLICY object ("password": { "minLength": 12 }) was reported as a
+// HIGH exposed secret. Now a credential-named key must carry a string that
+// looks like a real value.
+export function configJsonLeaksSecret(body: string): boolean {
+  if (!body || looksLikeHtml(body)) return false;
+  // Each credential-named string value, with whether the object holding it
+  // looks like a Firebase web config.
+  const found: Array<{ value: string; inFirebaseConfig: boolean }> = [];
+  try {
+    const walk = (node: unknown): void => {
+      if (Array.isArray(node)) node.forEach(walk);
+      else if (node && typeof node === "object") {
+        const entries = Object.entries(node);
+        const inFirebaseConfig = entries.some(([k]) => FIREBASE_CONFIG_FIELD.test(k));
+        for (const [key, value] of entries) {
+          if (typeof value === "string" && CONFIG_SECRET_KEY.test(key)) found.push({ value, inFirebaseConfig });
+          else walk(value);
+        }
+      }
+    };
+    walk(JSON.parse(body));
+  } catch {
+    // Not strict JSON (comments, a trailing comma, a truncated body): read the
+    // string-valued keys straight off the text.
+    const inFirebaseConfig = /"(authDomain|projectId|messagingSenderId|appId)"\s*:/.test(body);
+    for (const m of body.matchAll(/"([\w-]+)"\s*:\s*"((?:[^"\\]|\\.)*)"/g)) {
+      if (CONFIG_SECRET_KEY.test(m[1])) found.push({ value: m[2], inFirebaseConfig });
+    }
+  }
+  return found.some(({ value, inFirebaseConfig }) => {
+    const v = value.trim();
+    if (v.length < 4 || NOT_A_VALUE.test(v) || PUBLISHABLE_KEY.test(v) || isLikelyPlaceholderSecret(v)) return false;
+    return !(inFirebaseConfig && GOOGLE_API_KEY.test(v));
+  });
+}
+
 // Exported so the signature matchers are unit-testable without a live target.
 export const SENSITIVE_PROBES: SensitiveProbe[] = [
   // --- Secret / VCS / config files (critical–high, via the default mapping) ---
@@ -31,7 +85,7 @@ export const SENSITIVE_PROBES: SensitiveProbe[] = [
   { path: "/.git/HEAD", matches: (b) => /^ref:\s+refs\//m.test(b.trim()) },
   { path: "/phpinfo.php", matches: (b) => /<title>phpinfo\(\)/i.test(b) || /PHP Version\s*</i.test(b) },
   { path: "/.aws/credentials", matches: (b) => !looksLikeHtml(b) && /aws_access_key_id/i.test(b) },
-  { path: "/config.json", matches: (b) => !looksLikeHtml(b) && /"(password|secret|api[_-]?key|private[_-]?key)"\s*:/i.test(b) },
+  { path: "/config.json", matches: configJsonLeaksSecret },
 
   // --- Supply-chain: dependency lockfiles ---
   // A lockfile discloses the EXACT resolved version of every direct and

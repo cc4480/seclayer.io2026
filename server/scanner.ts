@@ -33,7 +33,7 @@ import { runPassiveScan, cookieFlagIssues } from "./passiveScan.js";
 import { scanCookiesForSerialized } from "./deserializationScan.js";
 import { probeTls } from "./tlsProbe.js";
 import { analyzeSecrets, analyzeDataDumpExposure } from "./staticAnalysis.js";
-import { buildScanCoverage } from "./coverage.js";
+import { buildScanCoverage, type ScanStage } from "./coverage.js";
 import type { DiagnosticResult, ScanOptions } from "./scanTypes.js";
 import { resultTier, resultMarker } from "./scoring.js";
 
@@ -57,6 +57,10 @@ export async function runDiagnostics(
   const emit = opts.emit;
   // How many tech-gated templates were actually selected to run (for coverage).
   let templatesRun = 0;
+  // Stages below that threw and were caught so the scan could go on. They did
+  // not finish, and the coverage record says so instead of listing them as
+  // ran-and-clean.
+  const failedStages: ScanStage[] = [];
   let url = targetUrl.trim();
   if (!/^https?:\/\//i.test(url)) {
     url = "https://" + url;
@@ -134,9 +138,12 @@ export async function runDiagnostics(
 
   // TLS/certificate posture (HTTPS only, read-only, SSRF-gated). A plain fetch
   // can't see an expired cert or a deprecated protocol — one handshake can.
-  // Best-effort: never throws, and a failed handshake leaves no finding.
+  // Best-effort: never throws, and a failed handshake leaves no finding (the
+  // coverage record marks the certificate checks as not completed instead).
+  // Checked where the root request ended, so a typed http:// URL that redirects
+  // to HTTPS still gets its certificate inspected.
   try {
-    result.tls = await probeTls(url);
+    result.tls = await probeTls(result.finalUrl || url);
   } catch {
     /* posture is a bonus signal — a probe failure must never fail the scan */
   }
@@ -187,6 +194,7 @@ export async function runDiagnostics(
       if (domFinding) result.redTeamFindings = [...(result.redTeamFindings || []), domFinding];
     } catch (e) {
       console.warn("DOM-XSS probe encountered an error", e);
+      failedStages.push("domXss");
     }
   }
 
@@ -226,7 +234,7 @@ export async function runDiagnostics(
       // Deduped so the same secret/cookie found via multiple pages isn't
       // repeated in the report.
       const seenSecretKeys = new Set(result.sastFindings.map((f) => `${f.issue}|${f.file}`));
-      const isHttpsTarget = url.startsWith("https://");
+      const isHttpsTarget = result.sslSecure;
       for (const capture of crawl.captures) {
         for (const sf of analyzeSecrets(capture.text, capture.url)) {
           const key = `${sf.issue}|${sf.file}`;
@@ -323,6 +331,7 @@ export async function runDiagnostics(
           if (weakToken) result.redTeamFindings = [...(result.redTeamFindings || []), weakToken];
         } catch (e) {
           console.warn("Weak session-token probe encountered an error", e);
+          failedStages.push("weakSessionToken");
         }
       };
       await runWeakTokenProbe(crawl.targets);
@@ -338,6 +347,7 @@ export async function runDiagnostics(
         if (exposedMaps.length) result.probedPaths.push(...exposedMaps);
       } catch (e) {
         console.warn("Source-map exposure probe encountered an error", e);
+        failedStages.push("sourceMaps");
       }
 
       // Cross-origin credential chaining: a client-side key paired with the
@@ -355,6 +365,7 @@ export async function runDiagnostics(
             if (chainFinding) result.apiSecFindings = [...(result.apiSecFindings || []), chainFinding];
           } catch (e) {
             console.warn("Credential-chain probe encountered an error", e);
+            failedStages.push("credentialChain");
           }
         }
       }
@@ -378,6 +389,7 @@ export async function runDiagnostics(
             if (fbFinding) result.apiSecFindings = [...(result.apiSecFindings || []), fbFinding];
           } catch (e) {
             console.warn("Firebase open-DB probe encountered an error", e);
+            failedStages.push("firebase");
           }
         }
       }
@@ -395,10 +407,11 @@ export async function runDiagnostics(
             // third-party bucket origin (S3/GCS/Azure), not the scanned app.
             // Same reasoning as the Firebase probe above — never offer the
             // crawl's session Cookie to a different origin.
-            const bucketFinding = await probeOpenBuckets(bucketRefs, headers);
+            const bucketFinding = await probeOpenBuckets(bucketRefs, headers, hostname);
             if (bucketFinding) result.apiSecFindings = [...(result.apiSecFindings || []), bucketFinding];
           } catch (e) {
             console.warn("Open-bucket probe encountered an error", e);
+            failedStages.push("buckets");
           }
         }
       }
@@ -420,6 +433,7 @@ export async function runDiagnostics(
         if (csrfFinding) result.apiSecFindings = [...(result.apiSecFindings || []), csrfFinding];
       } catch (e) {
         console.warn("CSRF posture check encountered an error", e);
+        failedStages.push("csrf");
       }
 
       // Edge Function auth-bypass: extract any Edge/serverless function URL the
@@ -433,6 +447,7 @@ export async function runDiagnostics(
           if (edgeFinding) result.redTeamFindings = [...(result.redTeamFindings || []), edgeFinding];
         } catch (e) {
           console.warn("Edge Function auth probe encountered an error", e);
+          failedStages.push("edgeFunction");
         }
       }
 
@@ -455,6 +470,7 @@ export async function runDiagnostics(
           if (jwtFinding) result.redTeamFindings = [...(result.redTeamFindings || []), jwtFinding];
         } catch (e) {
           console.warn("JWT auth probe encountered an error", e);
+          failedStages.push("jwt");
         }
       }
 
@@ -475,6 +491,7 @@ export async function runDiagnostics(
           if (i18nFinding) result.redTeamFindings = [...(result.redTeamFindings || []), i18nFinding];
         } catch (e) {
           console.warn("i18n auth-bypass probe encountered an error", e);
+          failedStages.push("i18n");
         }
       }
 
@@ -493,6 +510,7 @@ export async function runDiagnostics(
           if (ppFinding) result.redTeamFindings = [...(result.redTeamFindings || []), ppFinding];
         } catch (e) {
           console.warn("prototype-pollution probe encountered an error", e);
+          failedStages.push("prototypePollution");
         }
 
         // Business-logic price tampering (client-controlled price honored). Sends
@@ -504,6 +522,7 @@ export async function runDiagnostics(
           if (priceFinding) result.redTeamFindings = [...(result.redTeamFindings || []), priceFinding];
         } catch (e) {
           console.warn("price-manipulation probe encountered an error", e);
+          failedStages.push("priceManipulation");
         }
 
         // Webhook signature-verification bypass. Sends only a zero-amount
@@ -515,6 +534,7 @@ export async function runDiagnostics(
           if (webhookFinding) result.redTeamFindings = [...(result.redTeamFindings || []), webhookFinding];
         } catch (e) {
           console.warn("webhook-signature probe encountered an error", e);
+          failedStages.push("webhookSignature");
         }
 
         // Missing rate-limit on OTP/2FA verification. Observational (absence of a
@@ -525,6 +545,7 @@ export async function runDiagnostics(
           if (rlFinding) result.redTeamFindings = [...(result.redTeamFindings || []), rlFinding];
         } catch (e) {
           console.warn("auth-rate-limit probe encountered an error", e);
+          failedStages.push("authRateLimit");
         }
       }
 
@@ -610,6 +631,7 @@ export async function runDiagnostics(
           }
         } catch (e) {
           console.warn("API-schema discovery encountered an error", e);
+          failedStages.push("apiSchema");
         }
 
         // Fuzz discovered + mined + schema-declared parameters. Add a JSON-body
@@ -674,6 +696,7 @@ export async function runDiagnostics(
           if (toolFinding) result.redTeamFindings = [...(result.redTeamFindings || []), toolFinding];
         } catch (e) {
           console.warn("LLM prompt-injection probe encountered an error", e);
+          failedStages.push("llm");
         }
       }
 
@@ -693,6 +716,7 @@ export async function runDiagnostics(
     }
   } catch (crawlErr) {
     console.warn("Crawl/fuzz stage encountered an error", crawlErr);
+    failedStages.push("crawl");
   }
 
   // --- TEMPLATE-BASED DETECTIONS ---
@@ -709,6 +733,7 @@ export async function runDiagnostics(
     }
   } catch (tplErr) {
     console.warn("Template detection stage encountered an error", tplErr);
+    failedStages.push("templates");
   }
 
   // Full-transparency coverage record: exactly which check groups ran against
@@ -722,6 +747,8 @@ export async function runDiagnostics(
     crawlPages: result.crawl?.pagesVisited ?? 0,
     paramsFuzzed: result.crawl?.paramsTested ?? 0,
     domXssRun: allowActiveProbes && isRenderingEnabled(),
+    tlsHandshake: !result.sslSecure ? "not-https" : result.tls?.reachable ? "ok" : "failed",
+    failedStages,
   });
 
   return result;
