@@ -38,3 +38,58 @@ test("the operator flag unlocks active probes for ANY target, regardless of veri
     (config as any).allowUnverifiedActiveProbes = prev;
   }
 });
+
+const { nmapUnlocked, PROOF_RECHECK_MS } = await import("./activeProbeGate.js");
+
+const proofs = (over: Partial<{ txt: boolean; file: boolean; now: number }> = {}) => {
+  const calls = { txt: 0, file: 0 };
+  return {
+    calls,
+    checks: {
+      txt: async () => { calls.txt += 1; return over.txt ?? false; },
+      file: async () => { calls.file += 1; return over.file ?? false; },
+      now: () => over.now ?? Date.now(),
+    },
+  };
+};
+const verifiedUser = async (domain: string, method: "dns" | "file" = "dns") => {
+  const u = (await db.getOrCreateUser(`gate-recheck-${domain}-${Date.now()}@test.io`));
+  (await db.startDomainVerification(u.id, domain, "tok-recheck"));
+  (await db.markDomainVerified(u.id, domain, method));
+  return u;
+};
+
+test("a fresh proof is trusted without another lookup", async () => {
+  const u = await verifiedUser("fresh.example.com");
+  const p = proofs();
+  assert.equal(await activeProbesUnlocked(u.id, "https://fresh.example.com/", p.checks), true);
+  assert.deepEqual(p.calls, { txt: 0, file: 0 });
+});
+
+test("a stale proof is re-checked, and probes stay locked if it no longer holds (a lapsed or sold domain)", async () => {
+  const u = await verifiedUser("lapsed.example.com");
+  const later = Date.now() + PROOF_RECHECK_MS + 60_000;
+  const p = proofs({ now: later, txt: false, file: false });
+  assert.equal(await activeProbesUnlocked(u.id, "https://lapsed.example.com/", p.checks), false);
+  assert.ok(p.calls.txt >= 1 && p.calls.file >= 1, "both proofs were looked for");
+  // The record is not destroyed by a failed lookup: once the proof is back, it unlocks again.
+  assert.equal(await activeProbesUnlocked(u.id, "https://lapsed.example.com/", proofs({ now: later, txt: true }).checks), true);
+});
+
+test("a stale proof that still holds is renewed for another window", async () => {
+  const u = await verifiedUser("renew.example.com");
+  const later = Date.now() + PROOF_RECHECK_MS + 60_000;
+  assert.equal(await activeProbesUnlocked(u.id, "https://renew.example.com/", proofs({ now: later, file: true }).checks), true);
+  // The renewal is stamped with the real clock, so the follow-up check uses it too.
+  const again = proofs();
+  assert.equal(await activeProbesUnlocked(u.id, "https://renew.example.com/", again.checks), true);
+  assert.deepEqual(again.calls, { txt: 0, file: 0 }, "renewed, so no second lookup");
+});
+
+test("nmap needs the verification FILE live: a DNS-only verification does not unlock it", async () => {
+  const u = await verifiedUser("netscan.example.com", "dns");
+  assert.deepEqual(await nmapUnlocked(u.id, "https://netscan.example.com/", proofs({ txt: true, file: false }).checks), { ok: false, reason: "file_proof_missing" });
+  assert.deepEqual(await nmapUnlocked(u.id, "https://netscan.example.com/", proofs({ file: true }).checks), { ok: true });
+  const stranger = (await db.getOrCreateUser(`gate-nmap-stranger-${Date.now()}@test.io`));
+  assert.deepEqual(await nmapUnlocked(stranger.id, "https://netscan.example.com/", proofs({ file: true }).checks), { ok: false, reason: "not_verified" });
+});

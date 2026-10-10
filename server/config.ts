@@ -119,14 +119,14 @@ export const config = {
   deepseekConfigured: !!clean(process.env.DEEPSEEK_API_KEY, 'MY_DEEPSEEK_API_KEY'),
   // "Sign in with Google" (Google Identity Services). Public value — it ships in
   // the client bundle by design, so it is served to the login form rather than
-  // kept secret. Absent = the button is simply not offered and the magic-link
+  // kept secret. Absent = the button is simply not offered and the emailed-code
   // flow is unchanged, so deploying this code with the var unset is a no-op.
   googleClientId: clean(process.env.GOOGLE_CLIENT_ID, 'MY_GOOGLE_CLIENT_ID'),
   emailConfigured: !!clean(process.env.RESEND_API_KEY, 'MY_RESEND_API_KEY'),
   stripeConfigured,
   freeMode,
   // Dev convenience: auto-authenticate every request as a fixed local user, so
-  // the magic-link sign-in flow can be skipped while building locally. The
+  // the sign-in flow can be skipped while building locally. The
   // `process.env.NODE_ENV !== 'production'` half of this check is redundant
   // with isProd by construction, but is spelled out explicitly (rather than
   // just referencing isProd) so this can never accidentally evaluate true in
@@ -162,17 +162,49 @@ export const config = {
   // exploits at any domain" surface the ownership gate exists to close.
   allowUnverifiedActiveProbes: process.env.ALLOW_UNVERIFIED_ACTIVE_PROBES === 'true',
   // OPERATOR opt-in (works in production too): permit boot without a real email
-  // provider. This does NOT weaken auth - the magic-link token, its single-use
-  // redemption and 15-minute expiry are unchanged (see routes/auth.ts); it only
-  // changes delivery: server/email.ts already logs the link to the console
+  // provider. This does NOT weaken auth - the one-time code, its five-attempt
+  // cap and 10-minute expiry are unchanged (see routes/auth.ts and loginCode.ts);
+  // it only changes delivery: server/email.ts already logs the code to the console
   // whenever RESEND_API_KEY is unset, this just lets that fallback run on a
   // production boot instead of being treated as fatal misconfiguration. Intended
   // for a private, single-operator instance (e.g. local Docker) where you read
-  // your own sign-in link from `docker logs`/console instead of an inbox. Do NOT
+  // your own sign-in code from `docker logs`/console instead of an inbox. Do NOT
   // enable it on an instance other people might try to sign into - they would
-  // have no way to receive their link.
+  // have no way to receive their code.
   allowMissingEmailProvider: process.env.ALLOW_MISSING_EMAIL_PROVIDER === 'true',
 };
+
+/**
+ * Production settings that fail QUIETLY when absent, which is why they are checked at boot.
+ *
+ *  - ENCRYPTION_KEY seals every credential the app stores for a user (their DeepSeek key, the
+ *    credentials they give a scan). Without it the first save returns a 500 long after deploy.
+ *    Critical: refusing to start is better than discovering it from a user.
+ *  - ORIGIN_AUTH_SECRET turns the origin lock on. Unset, the app serves anyone who dials the
+ *    platform's address directly and skips Cloudflare entirely, and nothing says so. A warning, not
+ *    a refusal, because the lock is deliberately off until the Cloudflare rule exists.
+ */
+export function productionSecretProblems(
+  env: NodeJS.ProcessEnv = process.env,
+): { warnings: string[]; critical: boolean } {
+  const warnings: string[] = [];
+  let critical = false;
+
+  const key = clean(env.ENCRYPTION_KEY);
+  if (!key) {
+    warnings.push(`ENCRYPTION_KEY is required in production: it seals stored credentials (users' API keys and scan logins). Generate one with: node -e "console.log(require('crypto').randomBytes(32).toString('base64'))" and back it up off the server.`);
+    critical = true;
+  } else if (Buffer.from(key, 'base64').length !== 32) {
+    warnings.push(`ENCRYPTION_KEY must decode to exactly 32 bytes (base64). Generate one with: node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`);
+    critical = true;
+  }
+
+  if (!clean(env.ORIGIN_AUTH_SECRET)) {
+    warnings.push('ORIGIN_AUTH_SECRET is not set — the origin lock is OFF, so requests that skip Cloudflare (WAF, DDoS and bot rules) are served. Set it together with the matching Cloudflare Transform Rule.');
+  }
+
+  return { warnings, critical };
+}
 
 // Logs configuration warnings; returns false if a production-critical setting is
 // missing so the caller can decide whether to refuse to boot.
@@ -184,7 +216,7 @@ export function validateConfigOnBoot(): boolean {
     warnings.push('DEEPSEEK_API_KEY not set — AI reports will use built-in local summaries.');
   }
   if (!config.emailConfigured) {
-    warnings.push('RESEND_API_KEY not set — magic-link emails are written to the console (dev/demo mode).');
+    warnings.push('RESEND_API_KEY not set — sign-in codes are written to the console (dev/demo mode).');
   }
   if (!config.stripeConfigured) {
     warnings.push('STRIPE_SECRET_KEY / STRIPE_WEBHOOK_SECRET not set — credit purchases are disabled.');
@@ -203,15 +235,18 @@ export function validateConfigOnBoot(): boolean {
   }
 
   if (config.isProd) {
+    const secrets = productionSecretProblems();
+    warnings.push(...secrets.warnings);
+    if (secrets.critical) prodCriticalMissing = true;
     if (!config.appUrl) {
-      warnings.push('APP_URL is required in production (used to build magic-link and checkout URLs from a trusted host, not the request Host header).');
+      warnings.push('APP_URL is required in production (used to build share and checkout URLs from a trusted host, not the request Host header).');
       prodCriticalMissing = true;
     }
     if (!config.emailConfigured) {
       if (config.allowMissingEmailProvider) {
-        warnings.push('ALLOW_MISSING_EMAIL_PROVIDER is on — running in production without an email provider; sign-in links are written to the console instead of emailed. Only safe on a private, single-operator instance.');
+        warnings.push('ALLOW_MISSING_EMAIL_PROVIDER is on — running in production without an email provider; sign-in codes are written to the console instead of emailed. Only safe on a private, single-operator instance.');
       } else {
-        warnings.push('Running in production without an email provider: users will NOT receive sign-in links.');
+        warnings.push('Running in production without an email provider: users will NOT receive sign-in codes.');
         prodCriticalMissing = true;
       }
     }

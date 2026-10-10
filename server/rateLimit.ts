@@ -97,11 +97,12 @@ export class DbRateLimitStore implements RateLimitStore {
 // caller can log which regime is in force.
 export function installSharedRateLimitStore(): boolean {
   if (!process.env.DATABASE_URL) return false;
-  // The table may not exist yet — nothing applies the Postgres schema at
-  // runtime. Fire-and-forget: rateLimit() fails OPEN, so a slow or failed
-  // create degrades to allowing requests rather than blocking boot.
+  // The table may not exist yet on a database that predates it. Fire-and-forget so a
+  // slow create never blocks boot: until it exists rateLimit() falls back to this
+  // process's own buckets (looser across replicas, but still limiting), as it does
+  // whenever the store errors.
   void db.ensureRateLimitSchema().catch((err) =>
-    console.error('[rateLimit] could not ensure rate_limit_hits exists — limits will fail open:', err?.message || err));
+    console.error('[rateLimit] could not ensure rate_limit_hits exists — limits fall back to per-process buckets:', err?.message || err));
   setRateLimitStore(new DbRateLimitStore());
   return true;
 }
@@ -129,7 +130,7 @@ function clientIp(req: Request): string {
 // identity in both directions: a client on CGNAT or mobile egresses from
 // several addresses and multiplies its own allowance, while everyone behind
 // one office NAT shares a bucket and can lock each other out. For an endpoint
-// whose abuse target is a specific resource — the mailbox a magic link is sent
+// whose abuse target is a specific resource — the mailbox a sign-in code is sent
 // to — bucketing on that resource is what actually protects it.
 //
 // Returning undefined SKIPS limiting for that request: the identity is absent

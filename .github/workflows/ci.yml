@@ -1,8 +1,10 @@
 name: CI
 
+# Pull requests run everything; pushes only run on main. Running on every push to every branch as
+# well meant each pull request was built twice.
 on:
   push:
-    branches: ['**']
+    branches: [main]
   pull_request:
 
 jobs:
@@ -137,3 +139,49 @@ jobs:
           SECLAYER_BASE=http://127.0.0.1:3000 TARGET_URL=http://127.0.0.1:4100 node test-targets/validate-probes.mjs
           echo "--- validate-no-fp (hardened target must be clean) ---"
           SECLAYER_BASE=http://127.0.0.1:3000 TARGET_URL=http://127.0.0.1:4101 node test-targets/validate-no-fp.mjs
+
+  # Production dependencies only: a vulnerability in a dev tool is not in the shipped image. Reads the
+  # lockfile, so it needs no install. Fails on high and critical.
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: npm audit (production, high and above)
+        run: npm audit --omit=dev --audit-level=high
+
+  # A tripwire for the obvious mistake (a real key pasted into a file), with no third-party action
+  # and no network. The report names file, line and pattern, never the matched text.
+  secret-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Scanner self-test
+        run: bash scripts/scan-secrets.sh --self-test
+      - name: Scan for secrets
+        run: bash scripts/scan-secrets.sh
+
+  # Railway builds this image from the same push, so a Dockerfile that stops building (a base-image
+  # change, a missing file, the Chromium download failing mid-build) would otherwise first show up as
+  # a failed deploy. Built, not pushed.
+  docker-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

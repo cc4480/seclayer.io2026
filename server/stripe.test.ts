@@ -37,3 +37,41 @@ test('webhook parsing requires a configured signing secret', () => {
   assert.throws(() => parseWebhookEvent(Buffer.from('{}'), 'sig'), /webhook secret/i);
   if (prev) process.env.STRIPE_WEBHOOK_SECRET = prev;
 });
+
+import Stripe from 'stripe';
+import { parseWebhookAction } from './stripe.js';
+
+function signedEvent(type: string, object: Record<string, unknown>): { body: Buffer; sig: string } {
+  process.env.STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY || 'sk_test_unit';
+  process.env.STRIPE_WEBHOOK_SECRET = 'whsec_unit_test_secret';
+  const payload = JSON.stringify({ id: 'evt_1', object: 'event', type, data: { object } });
+  const sig = new Stripe('sk_test_unit').webhooks.generateTestHeaderString({ payload, secret: 'whsec_unit_test_secret' });
+  return { body: Buffer.from(payload), sig };
+}
+const paidSession = { id: 'cs_1', payment_status: 'paid', metadata: { userId: 'u1', credits: '5' } };
+
+test('a paid checkout grants credits, whether it completes paid or becomes paid later', async () => {
+  for (const type of ['checkout.session.completed', 'checkout.session.async_payment_succeeded']) {
+    const { body, sig } = signedEvent(type, paidSession);
+    assert.deepEqual(await parseWebhookAction(body, sig), { kind: 'grant', userId: 'u1', credits: 5, sessionId: 'cs_1' });
+  }
+  const unpaid = signedEvent('checkout.session.completed', { ...paidSession, payment_status: 'unpaid' });
+  assert.equal(await parseWebhookAction(unpaid.body, unpaid.sig), null);
+});
+
+test('a full refund or a dispute reverses the session that took the payment; a partial refund does not', async () => {
+  const lookup = async (pi: string) => (pi === 'pi_1' ? 'cs_1' : null);
+  const full = signedEvent('charge.refunded', { id: 'ch_1', refunded: true, payment_intent: 'pi_1' });
+  assert.deepEqual(await parseWebhookAction(full.body, full.sig, lookup), { kind: 'reverse', sessionId: 'cs_1', reason: 'refund' });
+  const partial = signedEvent('charge.refunded', { id: 'ch_1', refunded: false, payment_intent: 'pi_1' });
+  assert.equal(await parseWebhookAction(partial.body, partial.sig, lookup), null);
+  const dispute = signedEvent('charge.dispute.created', { id: 'dp_1', payment_intent: 'pi_1' });
+  assert.deepEqual(await parseWebhookAction(dispute.body, dispute.sig, lookup), { kind: 'reverse', sessionId: 'cs_1', reason: 'dispute' });
+  const unknown = signedEvent('charge.refunded', { id: 'ch_2', refunded: true, payment_intent: 'pi_other' });
+  assert.equal(await parseWebhookAction(unknown.body, unknown.sig, lookup), null);
+});
+
+test('a webhook with a bad signature is rejected', async () => {
+  const { body } = signedEvent('checkout.session.completed', paidSession);
+  await assert.rejects(() => parseWebhookAction(body, 't=1,v1=deadbeef'), /signature/i);
+});

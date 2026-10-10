@@ -12,7 +12,7 @@ import type {
   User, Scan, CreditTransaction, ApiKey, Finding, SuppressionRule, MonitoredTarget,
   DomainVerification, OobEvent, NmapScan, AutofixSession,
 } from "../../src/types.js";
-import { hashToken, maskKey, sealSecret, openSecret } from "../dbCrypto.js";
+import { hashToken, maskKey, sealSecret, sealForStorage, openSecret } from "../dbCrypto.js";
 import {
   LOGIN_CODE_MAX_ATTEMPTS,
   LOGIN_CODE_TTL_MS,
@@ -118,7 +118,7 @@ export class PostgresDb implements Db {
   // composed inside another transaction (recoverStuckScans/cancelScan refund a
   // credit atomically with the status change). Public addCredits wraps it in its
   // own transaction. Mirrors SqliteDb.addCredits' body exactly.
-  private async _addCreditsWithin(q: PgQueryable, userId: string, amount: number, type: "purchase" | "scan_debit", stripeSessionId?: string): Promise<void> {
+  private async _addCreditsWithin(q: PgQueryable, userId: string, amount: number, type: "purchase" | "scan_debit" | "refund", stripeSessionId?: string): Promise<void> {
     // FOR UPDATE: this is a read-modify-write of an absolute balance, so a
     // concurrent refund, debit or webhook grant must wait rather than have its
     // change overwritten (lost update).
@@ -279,7 +279,7 @@ export class PostgresDb implements Db {
     });
     return (await this.getUser(id))!;
   }
-  async addCredits(userId: string, amount: number, type: "purchase" | "scan_debit", stripeSessionId?: string): Promise<User> {
+  async addCredits(userId: string, amount: number, type: "purchase" | "scan_debit" | "refund", stripeSessionId?: string): Promise<User> {
     await this.tx((q) => this._addCreditsWithin(q, userId, amount, type, stripeSessionId));
     return (await this.getUser(userId))!;
   }
@@ -301,6 +301,45 @@ export class PostgresDb implements Db {
   }
   async hasTransactionForSession(sessionId: string): Promise<boolean> {
     return !!(await this.get("SELECT 1 FROM transactions WHERE stripeSessionId = ? LIMIT 1", [sessionId]));
+  }
+
+  // See SqliteDb.grantStripePurchase. Locking the user's row first serialises every grant for that
+  // user, so a second delivery of the same event waits, then finds the first one's row and stops.
+  async grantStripePurchase(userId: string, credits: number, sessionId: string): Promise<"granted" | "duplicate" | "no_user"> {
+    return this.tx(async (q) => {
+      const user = rowToUser(await this.get("SELECT * FROM users WHERE id = ? FOR UPDATE", [userId], q));
+      if (!user) return "no_user" as const;
+      if (await this.get("SELECT 1 FROM transactions WHERE stripeSessionId = ? AND type = 'purchase' LIMIT 1", [sessionId], q)) return "duplicate" as const;
+      await this._addCreditsWithin(q, userId, credits, "purchase", sessionId);
+      return "granted" as const;
+    });
+  }
+
+  async reverseStripePurchase(sessionId: string): Promise<"reversed" | "none" | "already"> {
+    return this.tx(async (q) => {
+      const grant = await this.get("SELECT userId, amount FROM transactions WHERE stripeSessionId = ? AND type = 'purchase' LIMIT 1", [sessionId], q) as { userId: string; amount: number } | undefined;
+      if (!grant) return "none" as const;
+      await this.get("SELECT id FROM users WHERE id = ? FOR UPDATE", [grant.userId], q);
+      if (await this.get("SELECT 1 FROM transactions WHERE stripeSessionId = ? AND type = 'refund' LIMIT 1", [sessionId], q)) return "already" as const;
+      await this._addCreditsWithin(q, grant.userId, -Number(grant.amount), "refund", sessionId);
+      return "reversed" as const;
+    });
+  }
+
+  // See SqliteDb.sealLegacyScanCredentials.
+  async sealLegacyScanCredentials(): Promise<number> {
+    const rows = await this.all("SELECT id, authHeader FROM scans WHERE authHeader IS NOT NULL AND authHeader <> '' AND authHeader NOT LIKE 'enc.v1.%'", []) as { id: string; authHeader: string }[];
+    for (const r of rows) await this.run("UPDATE scans SET authHeader = ? WHERE id = ?", [sealForStorage(r.authHeader), r.id]);
+    return rows.length;
+  }
+
+  async ensureStripeSessionIndex(): Promise<boolean> {
+    try {
+      await this.pool.query("CREATE UNIQUE INDEX IF NOT EXISTS idx_tx_stripe_purchase ON transactions(stripeSessionId) WHERE stripeSessionId IS NOT NULL AND type = 'purchase'");
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   // --- Scans ----------------------------------------------------------------
@@ -334,7 +373,7 @@ export class PostgresDb implements Db {
   async createScan(userId: string, url: string, authHeader?: string): Promise<Scan> {
     const id = "scan_" + crypto.randomBytes(8).toString("hex");
     const now = new Date().toISOString();
-    await this.run("INSERT INTO scans (id, userId, url, authHeader, status, createdAt) VALUES (?, ?, ?, ?, ?, ?)", [id, userId, url, authHeader ?? null, "queued", now]);
+    await this.run("INSERT INTO scans (id, userId, url, authHeader, status, createdAt) VALUES (?, ?, ?, ?, ?, ?)", [id, userId, url, sealForStorage(authHeader), "queued", now]);
     return (await this.getScan(id))!;
   }
   async deleteAllScans(userId: string): Promise<number> {
@@ -814,13 +853,11 @@ export class PostgresDb implements Db {
     });
   }
 
-  // Creates rate_limit_hits if it is missing. Needed because NOTHING applies
-  // server/pg/schema.sql at runtime — it is applied out of band by
-  // scripts/migrate-sqlite-to-pg.ts — so a deploy that merely ships this code
-  // would find no table, throw on every rate-limited request, fail open (see
-  // rateLimit()) and silently disable rate limiting while filling the log.
-  // Idempotent, and scoped to this one transient table; the domain schema
-  // stays owned by schema.sql.
+  // Creates rate_limit_hits if it is missing. applySchema() runs schema.sql on every
+  // boot, but this table post-dates it and lives outside it on purpose: it is transient
+  // and written on every request, so a deploy that races its first requests ahead of
+  // the schema must not throw on every rate-limited call. Idempotent, and scoped to
+  // this one table; the domain schema stays owned by schema.sql.
   async ensureRateLimitSchema(): Promise<void> {
     await this.pool.query(
       'CREATE TABLE IF NOT EXISTS rate_limit_hits (bucketKey text NOT NULL, hitAt bigint NOT NULL)');

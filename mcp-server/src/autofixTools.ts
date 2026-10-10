@@ -28,6 +28,38 @@ export function resolveInRepo(repoRoot: string, requested: string): string {
   return resolved;
 }
 
+// resolveInRepo only looks at the TEXT of the path. A symlink (or directory junction) inside the
+// repository that points outside it passes that check and then reads or writes wherever it leads,
+// and the model chooses these paths while reading text that came from the scanned site. This
+// resolves what the path really lands on and rejects it unless that is inside the repository too.
+// A file that does not exist yet is judged by its deepest existing ancestor, and a dangling
+// symlink is refused outright, since writing through it would create its target.
+export async function resolveInRepoReal(repoRoot: string, requested: string): Promise<string> {
+  const full = resolveInRepo(repoRoot, requested);
+  const realRoot = await fs.realpath(path.resolve(repoRoot));
+  const rootWithSep = realRoot.endsWith(path.sep) ? realRoot : realRoot + path.sep;
+
+  let probe = full;
+  for (;;) {
+    try {
+      const real = await fs.realpath(probe);
+      if (real !== realRoot && !real.startsWith(rootWithSep)) {
+        throw new Error(`Path "${requested}" resolves outside the repository through a symbolic link and was rejected.`);
+      }
+      return full;
+    } catch (err: any) {
+      if (err?.code !== "ENOENT") throw err;
+      const link = await fs.lstat(probe).catch(() => null);
+      if (link?.isSymbolicLink()) {
+        throw new Error(`Path "${requested}" goes through a dangling symbolic link and was rejected.`);
+      }
+      const parent = path.dirname(probe);
+      if (parent === probe) throw err;
+      probe = parent;
+    }
+  }
+}
+
 // Caps how much of one file's content re-enters the model's context — a huge
 // generated/vendored file would blow the turn budget for no benefit.
 const MAX_READ_BYTES = 50_000;
@@ -35,7 +67,7 @@ const MAX_COMMAND_OUTPUT = 20_000;
 
 export async function readFile(repoRoot: string, requested: string): Promise<ToolResult> {
   try {
-    const full = resolveInRepo(repoRoot, requested);
+    const full = await resolveInRepoReal(repoRoot, requested);
     const content = await fs.readFile(full, "utf8");
     const truncated = content.length > MAX_READ_BYTES;
     return {
@@ -49,7 +81,7 @@ export async function readFile(repoRoot: string, requested: string): Promise<Too
 
 export async function listDir(repoRoot: string, requested: string): Promise<ToolResult> {
   try {
-    const full = resolveInRepo(repoRoot, requested || ".");
+    const full = await resolveInRepoReal(repoRoot, requested || ".");
     const entries = await fs.readdir(full, { withFileTypes: true });
     const lines = entries
       .sort((a, b) => a.name.localeCompare(b.name))
@@ -72,7 +104,7 @@ export async function editFile(
   newString: string,
 ): Promise<ToolResult> {
   try {
-    const full = resolveInRepo(repoRoot, requested);
+    const full = await resolveInRepoReal(repoRoot, requested);
     const content = await fs.readFile(full, "utf8");
     const occurrences = content.split(oldString).length - 1;
     if (occurrences === 0) {

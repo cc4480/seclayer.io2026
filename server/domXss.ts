@@ -9,6 +9,7 @@
 // is otherwise a no-op. The browser interaction is injected as a driver so the
 // probe's logic is unit-tested without launching Chromium.
 import crypto from "crypto";
+import { browserLaunchOptions } from "./browserLaunch.js";
 import type { ExploitEvidence } from "../src/types.js";
 import { isRenderingEnabled, hostLooksInternal } from "./render.js";
 import { installEgressGuard } from "./browserEgress.js";
@@ -100,7 +101,7 @@ const playwrightDriver: DomXssDriver = async (url, headers, payloads, token) => 
 
   let browser: any;
   try {
-    browser = await pw.chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+    browser = await pw.chromium.launch(browserLaunchOptions());
     const ctx = await browser.newContext({ extraHTTPHeaders: headers, ignoreHTTPSErrors: true, serviceWorkers: "block" });
     const page = await ctx.newPage();
 

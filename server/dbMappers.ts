@@ -1,6 +1,7 @@
 // Row → domain-object mappers for the database layer. These are pure functions
 // of a raw SQLite row (they never touch the connection), extracted from db.ts so
 // the persistence class holds queries + business logic, not field plumbing.
+import { openSecret } from "./dbCrypto.js";
 import type { User, Scan, ApiKey, DomainVerification, MonitoredTarget, NmapScan, AutofixSession } from "../src/types.js";
 
 export function rowToUser(row: any): User | undefined {
@@ -19,7 +20,9 @@ export function rowToScan(row: any): Scan | undefined {
     id: row.id,
     userId: row.userId,
     url: row.url,
-    authHeader: row.authHeader ?? undefined,
+    // Sealed at rest (dbCrypto.sealForStorage); opened here because the scan worker needs the
+    // real value. Rows written before sealing existed are plaintext and pass through unchanged.
+    authHeader: openSecret(row.authHeader ?? null) ?? undefined,
     status: row.status,
     score: row.score ?? undefined,
     severity: row.severity ?? undefined,

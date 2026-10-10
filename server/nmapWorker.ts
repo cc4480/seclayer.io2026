@@ -7,6 +7,7 @@
 import { db } from "./db.js";
 import * as scanEvents from "./scanEvents.js";
 import { resolveNmapTarget } from "./nmap/resolve.js";
+import { nmapUnlocked } from "./activeProbeGate.js";
 import { runNmap, killNmapProcess } from "./nmap/run.js";
 import { parseNmapXml } from "./nmap/parseXml.js";
 import { compileNmapResult } from "./nmap/compile.js";
@@ -75,6 +76,10 @@ async function runNmapScanJob(scanId: string): Promise<void> {
     // is re-validated — see nmap/resolve.ts's doc comment.
     const { hostname, ip } = await resolveNmapTarget(scan.url);
     if (await isCanceled(scanId)) return;
+    // The launch-time proof can be minutes old by now; the scan only runs while it still holds.
+    if (!(await nmapUnlocked(scan.userId, scan.url)).ok) {
+      throw new Error("The domain ownership proof (the verification file) is no longer live, so the scan was not run.");
+    }
     (await db.updateNmapScan(scanId, { resolvedIp: ip }));
     emit(
       "system",

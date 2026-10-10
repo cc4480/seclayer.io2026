@@ -9,7 +9,7 @@ const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const EMAIL_FROM = process.env.EMAIL_FROM || 'Seclayer <onboarding@resend.dev>';
 
 // onboarding@resend.dev and the seclayer.app From address are both send-only —
-// nothing reads mail sent back to them, so a customer's reply to a magic-link
+// nothing reads mail sent back to them, so a customer's reply to a sign-in code
 // or digest email vanishes silently unless this is set to an inbox a human
 // actually reads. Left unset, no reply_to header is attached, which is honest
 // rather than pointing replies at a black hole.

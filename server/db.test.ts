@@ -400,3 +400,74 @@ test('countInFlightScans counts only queued/scanning/analyzing scans for that us
   (await db.cancelScan(u.id, a.id));
   assert.equal((await db.countInFlightScans(u.id)), 1);
 });
+
+test('a scan\'s authHeader is sealed at rest and opened for the worker', async () => {
+  const crypto = await import('node:crypto');
+  const prev = process.env.ENCRYPTION_KEY;
+  process.env.ENCRYPTION_KEY = crypto.randomBytes(32).toString('base64');
+  try {
+    const u = (await db.getOrCreateUser('sealed-auth@test.io'));
+    const scan = (await db.createScan(u.id, 'https://authed.test', 'Bearer super-secret-token'));
+    const raw = (db as any).db.prepare('SELECT authHeader FROM scans WHERE id = ?').get(scan.id) as { authHeader: string };
+    assert.ok(raw.authHeader.startsWith('enc.v1.'), 'stored sealed');
+    assert.ok(!raw.authHeader.includes('super-secret-token'), 'no plaintext at rest');
+    assert.equal((await db.getScan(scan.id))!.authHeader, 'Bearer super-secret-token', 'the worker reads the real value');
+    // A row written before sealing existed is plaintext and still works.
+    (db as any).db.prepare('UPDATE scans SET authHeader = ? WHERE id = ?').run('Bearer legacy', scan.id);
+    assert.equal((await db.getScan(scan.id))!.authHeader, 'Bearer legacy');
+  } finally {
+    if (prev === undefined) delete process.env.ENCRYPTION_KEY; else process.env.ENCRYPTION_KEY = prev;
+  }
+});
+
+test('grantStripePurchase credits a paid session once, however many times and however concurrently it is delivered', async () => {
+  const u = (await db.getOrCreateUser('grant-once@test.io'));
+  const before = (await db.getUser(u.id))!.credits;
+  const results = await Promise.all(Array.from({ length: 6 }, () => db.grantStripePurchase(u.id, 5, 'cs_test_once')));
+  assert.equal(results.filter((r) => r === 'granted').length, 1);
+  assert.equal(results.filter((r) => r === 'duplicate').length, 5);
+  assert.equal((await db.getUser(u.id))!.credits, before + 5);
+  assert.equal(await db.grantStripePurchase('no-such-user', 5, 'cs_test_orphan'), 'no_user');
+});
+
+test('reverseStripePurchase takes a purchase back once, never below zero, and ignores unknown sessions', async () => {
+  const u = (await db.getOrCreateUser('reverse@test.io'));
+  const before = (await db.getUser(u.id))!.credits;
+  await db.grantStripePurchase(u.id, 5, 'cs_test_reverse');
+  assert.equal(await db.reverseStripePurchase('cs_test_reverse'), 'reversed');
+  assert.equal((await db.getUser(u.id))!.credits, before);
+  assert.equal(await db.reverseStripePurchase('cs_test_reverse'), 'already');
+  assert.equal(await db.reverseStripePurchase('cs_test_unknown'), 'none');
+  assert.equal((await db.getUser(u.id))!.credits, before, 'a second reversal does not take more');
+});
+
+test('the unique index makes a second purchase row for one session impossible at the database', async () => {
+  assert.equal(await db.ensureStripeSessionIndex(), true);
+  const u = (await db.getOrCreateUser('index@test.io'));
+  await db.addCredits(u.id, 5, 'purchase', 'cs_test_index');
+  await assert.rejects(() => db.addCredits(u.id, 5, 'purchase', 'cs_test_index'), /UNIQUE/i);
+  // A refund row for the same session is a different type and is allowed.
+  await db.addCredits(u.id, -5, 'refund', 'cs_test_index');
+});
+
+test('legacy plaintext scan credentials are sealed once, without breaking the scan that holds them', async () => {
+  const crypto = await import('node:crypto');
+  const prev = process.env.ENCRYPTION_KEY;
+  process.env.ENCRYPTION_KEY = crypto.randomBytes(32).toString('base64');
+  try {
+    const u = (await db.getOrCreateUser('legacy-seal@test.io'));
+    const scan = (await db.createScan(u.id, 'https://legacy.test'));
+    (db as any).db.prepare('UPDATE scans SET authHeader = ? WHERE id = ?').run('Bearer old-plaintext', scan.id);
+    const stored = () => ((db as any).db.prepare('SELECT authHeader FROM scans WHERE id = ?').get(scan.id) as { authHeader: string }).authHeader;
+
+    assert.ok((await db.sealLegacyScanCredentials()) >= 1);
+    assert.ok(stored().startsWith('enc.v1.'));
+    assert.ok(!stored().includes('old-plaintext'));
+    assert.equal((await db.getScan(scan.id))!.authHeader, 'Bearer old-plaintext', 'still opens to the same credential');
+    const before = stored();
+    assert.equal(await db.sealLegacyScanCredentials(), 0, 'already-sealed rows are left alone');
+    assert.equal(stored(), before);
+  } finally {
+    if (prev === undefined) delete process.env.ENCRYPTION_KEY; else process.env.ENCRYPTION_KEY = prev;
+  }
+});

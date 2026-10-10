@@ -3,7 +3,7 @@
 // use them without a circular import.
 import crypto from "crypto";
 
-// Tokens (magic-link, session, API keys) are random secrets; only their
+// Tokens (session, share, API keys) are random secrets; only their
 // SHA-256 hash is persisted so a DB read cannot reveal a usable value.
 export function hashToken(raw: string): string {
   return crypto.createHash("sha256").update(raw).digest("hex");
@@ -63,6 +63,23 @@ export function sealSecret(raw: string): string {
   const ct = Buffer.concat([cipher.update(raw, "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
   return `${SEAL_PREFIX}${iv.toString("base64")}.${tag.toString("base64")}.${ct.toString("base64")}`;
+}
+
+/**
+ * Seal a credential for storage, or store it as-is where no key is configured and that is acceptable.
+ *
+ * A scan's authHeader is the user's own Bearer, Basic or Cookie credential for the TARGET site, so it
+ * must not sit in cleartext in every database dump and backup. In production a missing key is an
+ * error, never a silent fall back to plaintext; outside production (local dev, tests) a missing key
+ * keeps working, as the sign-in flow does without an email provider.
+ */
+export function sealForStorage(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  if (isEncryptionConfigured()) return sealSecret(raw);
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("ENCRYPTION_KEY is not set — refusing to store a credential in cleartext");
+  }
+  return raw;
 }
 
 export function isSealed(stored: string): boolean {

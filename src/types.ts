@@ -136,6 +136,8 @@ export interface Scan {
   userId: string;
   url: string;
   authHeader?: string;
+  /** Set on scans returned to a client, in place of authHeader, which never leaves the server. */
+  hasAuthHeader?: boolean;
   status: ScanStatus;
   score?: number; // 0 - 100
   severity?: Severity;
@@ -163,7 +165,7 @@ export interface CreditTransaction {
   id: string;
   userId: string;
   amount: number; // e.g. +5, -1
-  type: 'purchase' | 'scan_debit';
+  type: 'purchase' | 'scan_debit' | 'refund';
   stripeSessionId?: string;
   createdAt: string;
 }

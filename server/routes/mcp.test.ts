@@ -92,6 +92,10 @@ test('POST /api/mcp/scan refunds the credit and records a failed scan when the p
 });
 
 test('POST /api/mcp/scan creates exactly one complete scan record on success, deducting exactly one credit', async () => {
+  // The pipeline can take a couple of minutes even against a trivial local target (DNS, probes, report),
+  // so this test waits for the synchronous report instead of taking the 202 path.
+  const prevWait = process.env.MCP_SYNC_WAIT_MS;
+  process.env.MCP_SYNC_WAIT_MS = '600000';
   const targetServer = http.createServer((_req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html' });
     res.end('<!doctype html><html><body>hello</body></html>');
@@ -128,6 +132,7 @@ test('POST /api/mcp/scan creates exactly one complete scan record on success, de
     if (prevEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = prevEnv;
     if (prevAllow === undefined) delete process.env.SCAN_DEV_ALLOW_HOSTS; else process.env.SCAN_DEV_ALLOW_HOSTS = prevAllow;
     await new Promise((r) => targetServer.close(r));
+    if (prevWait === undefined) delete process.env.MCP_SYNC_WAIT_MS; else process.env.MCP_SYNC_WAIT_MS = prevWait;
   }
 });
 
@@ -194,6 +199,101 @@ test('GET /api/mcp/scans/:id returns a completed report, 404s across users, and 
     assert.equal(notReady.status, 409);
     assert.equal((await notReady.json()).status, 'queued');
   });
+});
+
+test('an API key in the query string is refused with the reason, never honoured', async () => {
+  const owner = (await db.getOrCreateUser(`mcp-qs-owner-${Date.now()}@test.io`));
+  const { rawKey } = (await db.generateApiKey(owner.id));
+  await withMcpApp(async (base) => {
+    for (const path of ['/api/mcp/scans', '/api/mcp/scans/scan_x']) {
+      const res = await fetch(`${base}${path}?apiKey=${rawKey}`);
+      assert.equal(res.status, 400, path);
+      const body = await res.json();
+      assert.match(body.error, /X-API-Key header/);
+      assert.ok(!JSON.stringify(body).includes(rawKey), 'the key is never echoed back');
+    }
+    // The header still works.
+    assert.equal((await fetch(`${base}/api/mcp/scans`, { headers: { 'X-API-Key': rawKey } })).status, 200);
+  });
+});
+
+test('POST /api/mcp/scan refuses, without spending a credit, when the key owner already has the maximum scans in flight', async () => {
+  const { config } = await import('../config.js');
+  const user = (await db.getOrCreateUser(`mcp-cap-${Date.now()}@test.io`));
+  const { rawKey } = (await db.generateApiKey(user.id));
+  for (let i = 0; i < config.maxInFlightScansPerUser; i++) {
+    const s = (await db.createScan(user.id, `https://93.184.216.34/${i}`));
+    (await db.updateScan(s.id, { status: 'scanning' }));
+  }
+  const creditsBefore = (await db.getUser(user.id))!.credits;
+  const scansBefore = (await db.listScans(user.id)).length;
+
+  await withMcpApp(async (base) => {
+    const res = await fetch(`${base}/api/mcp/scan`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: 'https://93.184.216.34', apiKey: rawKey }),
+    });
+    assert.equal(res.status, 429);
+    assert.ok(res.headers.get('retry-after'));
+    assert.match((await res.json()).error, /already have/);
+  });
+  assert.equal((await db.getUser(user.id))!.credits, creditsBefore, 'no credit is taken for a refused scan');
+  assert.equal((await db.listScans(user.id)).length, scansBefore, 'and no scan record is created');
+});
+
+test('POST /api/mcp/scan answers 202 with an id when the scan outlives the wait, and a failure after that is still refunded and recorded', async () => {
+  // A target that accepts the connection and never answers, so the scan is still running when the wait ends.
+  const sockets = new Set<net.Socket>();
+  const targetServer = http.createServer(() => { /* never respond */ });
+  targetServer.on('connection', (s) => { sockets.add(s); s.on('close', () => sockets.delete(s)); });
+  await new Promise<void>((r) => targetServer.listen(0, '127.0.0.1', () => r()));
+  const targetPort = (targetServer.address() as AddressInfo).port;
+
+  const prev = { env: process.env.NODE_ENV, allow: process.env.SCAN_DEV_ALLOW_HOSTS, wait: process.env.MCP_SYNC_WAIT_MS };
+  try {
+    process.env.NODE_ENV = 'development';
+    process.env.SCAN_DEV_ALLOW_HOSTS = `127.0.0.1:${targetPort}`;
+    process.env.MCP_SYNC_WAIT_MS = '300';
+
+    const user = (await db.getOrCreateUser(`mcp-async-${Date.now()}@test.io`));
+    const { rawKey } = (await db.generateApiKey(user.id));
+    const creditsBefore = (await db.getUser(user.id))!.credits;
+
+    await withMcpApp(async (base) => {
+      const res = await fetch(`${base}/api/mcp/scan`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: `http://127.0.0.1:${targetPort}`, apiKey: rawKey }),
+      });
+      assert.equal(res.status, 202);
+      const body = await res.json();
+      assert.equal(body.pending, true);
+      assert.ok(body.scanId);
+      assert.equal(body.pollUrl, `/api/mcp/scans/${body.scanId}`);
+
+      // Not finished: 409 with the scan's status, and the credit is still held.
+      const early = await fetch(`${base}${body.pollUrl}`, { headers: { 'X-API-Key': rawKey } });
+      assert.equal(early.status, 409);
+      assert.equal((await db.getUser(user.id))!.credits, creditsBefore - 1);
+
+      // The target drops the connection: the background scan fails, refunds, and is recorded as failed.
+      for (const s of sockets) s.destroy();
+      let status = '';
+      for (let i = 0; i < 150 && status !== 'failed'; i++) {
+        const r = await fetch(`${base}${body.pollUrl}`, { headers: { 'X-API-Key': rawKey } });
+        status = (await r.json()).status ?? '';
+        if (status !== 'failed') await new Promise((x) => setTimeout(x, 200));
+      }
+      assert.equal(status, 'failed');
+    });
+    assert.equal((await db.getUser(user.id))!.credits, creditsBefore, 'the credit is refunded even though the request had already been answered');
+    assert.equal((await db.listScans(user.id)).length, 1);
+  } finally {
+    for (const [k, v] of [['NODE_ENV', prev.env], ['SCAN_DEV_ALLOW_HOSTS', prev.allow], ['MCP_SYNC_WAIT_MS', prev.wait]] as const) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+    for (const s of sockets) s.destroy();
+    await new Promise((r) => targetServer.close(r));
+  }
 });
 
 test('POST /api/mcp/scan is rate-limited per caller', async () => {

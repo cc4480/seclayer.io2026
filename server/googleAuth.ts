@@ -54,7 +54,7 @@ export async function verifyGoogleIdToken(idToken: string): Promise<GoogleIdenti
   // Google sets email_verified=false for some workspace/unverified accounts.
   // Accepting those would let someone sign in as an address they don't control,
   // which — because this app keys identity on email — would hand them an
-  // existing magic-link account.
+  // existing emailed-code account.
   if (!email || payload.email_verified !== true) return null;
 
   return { email, name: typeof payload.name === 'string' ? payload.name : undefined };

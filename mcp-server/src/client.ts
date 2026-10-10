@@ -41,7 +41,9 @@ export async function scan(
   apiKey: string,
   request: ScanRequest,
   timeoutMs: number = DEFAULT_TIMEOUT_MS,
+  pollIntervalMs: number = PENDING_POLL_INTERVAL_MS,
 ): Promise<ScanOutcome> {
+  const startedAt = Date.now();
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   let response: Response;
@@ -67,6 +69,12 @@ export async function scan(
     };
   } finally {
     clearTimeout(timer);
+  }
+
+  // The backend answers 202 when a scan outlives the proxy's response cutoff (about 100 s on
+  // Cloudflare): the scan carries on, so wait for its report rather than treating this as a result.
+  if (response.status === 202) {
+    return awaitPendingScan(baseUrl, apiKey, response, startedAt + timeoutMs, pollIntervalMs);
   }
 
   if (response.ok) {
@@ -139,6 +147,9 @@ export async function scan(
 // Read calls (list history, fetch a report) are cheap and never spend a credit,
 // so they use a much shorter bound than a full scan.
 export const READ_TIMEOUT_MS = 30_000;
+
+// How often a scan the backend answered 202 for is checked.
+export const PENDING_POLL_INTERVAL_MS = 5_000;
 
 export type ReadFailure = {
   ok: false;
@@ -236,6 +247,57 @@ export async function getReport(
     return { ok: false, kind: "malformed", message: "Received an unexpected report response shape from the Seclayer backend." };
   }
   return { ok: true, data };
+}
+
+// Waits for a scan the backend accepted (202) and is still running, by polling its report until it
+// finishes, fails, or the overall scan budget runs out. Never throws.
+async function awaitPendingScan(
+  baseUrl: string,
+  apiKey: string,
+  accepted: Response,
+  deadline: number,
+  pollIntervalMs: number,
+): Promise<ScanOutcome> {
+  const pending = (await accepted.json().catch(() => null)) as { scanId?: string; creditsRemaining?: number } | null;
+  const scanId = pending?.scanId;
+  if (!scanId) {
+    return { ok: false, kind: "malformed", message: "The backend said the scan is still running but did not give its id (expected scanId)." };
+  }
+
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, Math.max(0, Math.min(pollIntervalMs, deadline - Date.now()))));
+    const got = await readGet(baseUrl, `/api/mcp/scans/${encodeURIComponent(scanId)}`, apiKey, READ_TIMEOUT_MS);
+    if (!got.ok) continue; // a dropped poll is not a failed scan; try again until the deadline
+    const { response } = got;
+
+    if (response.status === 200) {
+      const data = (await response.json().catch(() => null)) as ScanSuccess | null;
+      if (!data || data.success !== true) {
+        return { ok: false, kind: "malformed", message: "Received an unexpected report response shape from the Seclayer backend." };
+      }
+      return { ok: true, data: { ...data, creditsRemaining: data.creditsRemaining ?? pending?.creditsRemaining ?? 0 } };
+    }
+    if (response.status === 401) {
+      return { ok: false, kind: "unauthorized", message: "The Seclayer API key was rejected while waiting for the scan to finish." };
+    }
+    if (response.status === 409) {
+      const body = (await response.json().catch(() => ({}))) as { status?: string };
+      if (body.status === "failed" || body.status === "canceled") {
+        return {
+          ok: false,
+          kind: "server_error",
+          message: `The scan (${scanId}) ${body.status === "canceled" ? "was canceled" : "failed server-side"}. If a credit was spent for it, it has been refunded.`,
+        };
+      }
+    }
+    // 409 still running, 429, 5xx: keep waiting.
+  }
+
+  return {
+    ok: false,
+    kind: "timeout",
+    message: `The scan (${scanId}) was still running when this call's time budget ran out. It is not lost: fetch its report with seclayer_get_report using this scan id once it finishes.`,
+  };
 }
 
 // --- Autofix: agentic tool-calling loop backing `seclayer-mcp autofix` ---

@@ -108,6 +108,16 @@ COPY --from=build /app/server/pg/schema.sql ./server/pg/schema.sql
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 COPY --from=build /ms-playwright /ms-playwright
 
+# The browser runs as an unprivileged user, not as root next to the app (which needs root for nmap's
+# raw sockets). It renders pages chosen by whoever submits a scan, with --no-sandbox, so an exploited
+# renderer must not be root and must not see the app's environment. The wrapper drops to `nobody`
+# before starting it; server/browserLaunch.ts points Playwright at the wrapper and strips secrets
+# from the browser's environment. `--version` makes a moved or renamed browser binary (a Playwright
+# upgrade) fail the build, instead of every render silently doing nothing at runtime.
+COPY scripts/seclayer-chromium.sh /usr/local/bin/seclayer-chromium
+RUN chmod 0755 /usr/local/bin/seclayer-chromium && /usr/local/bin/seclayer-chromium --version
+ENV SECLAYER_CHROMIUM_PATH=/usr/local/bin/seclayer-chromium
+
 # SQLite database lives on a persistent volume, attached at deploy time (e.g.
 # docker-compose.yml's `seclayer-data:/data`, or a Railway Volume mounted at
 # /data). No `VOLUME` instruction here on purpose — Railway's builder rejects
