@@ -39,6 +39,7 @@ export const SCAN_STAGES = {
   credentialChain: { label: "Credential chaining (disclosed key + the URL it is for)", category: "API_SEC" },
   firebase: { label: "Firebase open-database rules", category: "API_SEC" },
   buckets: { label: "Open cloud-storage bucket listing", category: "API_SEC" },
+  supabaseStorage: { label: "Supabase Storage bucket listing (public key)", category: "API_SEC" },
   edgeFunction: { label: "Edge Function auth bypass", category: "RED_TEAM" },
   i18n: { label: "Locale-route auth bypass", category: "RED_TEAM" },
   weakSessionToken: { label: "Weak session-token probe", category: "RED_TEAM" },

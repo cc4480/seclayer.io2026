@@ -16,6 +16,8 @@
 import { safeFetch } from "./ssrf.js";
 import { SCANNER_USER_AGENT } from "./config.js";
 import { renderRawRequest, windowAround } from "./evidence.js";
+import { findMinifiedSupabasePairs, isExampleSupabaseHost, jwtRole } from "./supabaseKeys.js";
+import { classifyExposure, rowColumns } from "./exposureClass.js";
 import type { ExploitEvidence } from "../src/types.js";
 
 export interface UrlKeyPair {
@@ -73,7 +75,10 @@ function prefixForUrl(url: string): string {
 //   1. Same-token env-var declarations — `SUPABASE_URL` next to
 //      `SUPABASE_ANON_KEY`, or their `VITE_`/`NEXT_PUBLIC_`-prefixed forms.
 //   2. The positional `createClient(url, key)` SDK call.
-// The shared token (1) or shared call site (2) is what proves the two belong
+//   3. A Supabase project URL and the token next to it in MINIFIED code, where every variable name is gone
+//      (`const a="https://<ref>.supabase.co",b="eyJ…"`): paired by distance and by the project reference the
+//      key's own claims carry (see supabaseKeys.ts).
+// The shared token (1), shared call site (2) or the key's own project claim (3) is what proves the two belong
 // together, rather than pairing an arbitrary URL with an arbitrary key found
 // anywhere on the page. Deduped by (url,key) and bounded to 3 pairs.
 export function extractUrlKeyPairs(bodyText: string): UrlKeyPair[] {
@@ -81,6 +86,12 @@ export function extractUrlKeyPairs(bodyText: string): UrlKeyPair[] {
   const seen = new Set<string>();
   const out: UrlKeyPair[] = [];
   const push = (prefix: string, rawUrl: string, key: string) => {
+    // A key that decodes to a role other than "anon" (service_role, a signed-in user's token) is never sent as the
+    // public key: it would read everything, and it is not ours to use. Tokens that are not JWTs pass through.
+    const role = jwtRole(key);
+    if (role !== null && role !== "anon") return;
+    // Nor is a project named in the Supabase documentation's examples (xyzcompany, project-id...) the app's backend.
+    if (isExampleSupabaseHost(rawUrl)) return;
     const url = rawUrl.replace(/\/+$/, "");
     const dedupeKey = `${url}|${key}`;
     if (seen.has(dedupeKey)) return;
@@ -109,6 +120,14 @@ export function extractUrlKeyPairs(bodyText: string): UrlKeyPair[] {
     push(prefixForUrl(m[1]), m[1], m[2]);
   }
 
+  // 3. Minified code: the names are gone, the tokens are not.
+  if (out.length < 3) {
+    for (const p of findMinifiedSupabasePairs(bodyText)) {
+      if (out.length >= 3) break;
+      push("SUPABASE", p.url, p.key);
+    }
+  }
+
   return out.slice(0, 3);
 }
 
@@ -131,7 +150,15 @@ async function timedGet(url: string, headers: Record<string, string>): Promise<{
 // EXPOSED_USER_OBJECT_PATHS in apiProbes.ts.
 const COMMON_TABLE_GUESSES = ["config", "admin_config", "settings", "app_config", "users", "profiles"];
 
-export async function probeCredentialUrlPairs(pairs: UrlKeyPair[]): Promise<any | null> {
+export async function probeCredentialUrlPairs(
+  pairs: UrlKeyPair[],
+  // Table names the app's own code reads (`.from("tasks")`), tried before the guess list. A production bundle
+  // keeps them, and they are what the app actually uses, unlike the six names below.
+  appTables: string[] = [],
+): Promise<any | null> {
+  // The first readable table that nothing marks as sensitive or public. Reported as information if no table turns
+  // out to be sensitive; a table that is public by design is not reported at all.
+  let unclassified: { pair: UrlKeyPair; table: string; tableUrl: string; text: string; rows: unknown[] } | null = null;
   for (const pair of pairs) {
     const headers = { apikey: pair.key, Authorization: `Bearer ${pair.key}`, "User-Agent": SCANNER_USER_AGENT };
 
@@ -151,7 +178,7 @@ export async function probeCredentialUrlPairs(pairs: UrlKeyPair[]): Promise<any 
         /* not an OpenAPI doc — fall through to guesses */
       }
     }
-    const candidates = tableNames.length ? tableNames.slice(0, 5) : COMMON_TABLE_GUESSES;
+    const candidates = [...new Set([...appTables, ...(tableNames.length ? tableNames.slice(0, 5) : COMMON_TABLE_GUESSES)])].slice(0, 12);
 
     for (const table of candidates) {
       const tableUrl = `${pair.url}/rest/v1/${table}?select=*&limit=5`;
@@ -164,6 +191,15 @@ export async function probeCredentialUrlPairs(pairs: UrlKeyPair[]): Promise<any 
         continue;
       }
       if (!Array.isArray(rows) || rows.length === 0) continue; // 200 + empty isn't proof of anything readable
+
+      // Rows came back. Whether that is a flaw depends on what they are (exposureClass.ts): a table of announcements
+      // or products is meant to be read by every visitor, and calling it CRITICAL buries the findings that matter.
+      const exposure = classifyExposure(table, rows);
+      if (exposure === "public") continue;
+      if (exposure === "unclassified") {
+        if (!unclassified) unclassified = { pair, table, tableUrl, text: attack.text, rows };
+        continue;
+      }
 
       const proof = attack.text.slice(0, 300);
       const attackResponse = `HTTP/1.1 ${attack.res.status} ${attack.res.statusText}\n\n` + windowAround(attack.text, 0, proof.length, 1200);
@@ -193,6 +229,31 @@ export async function probeCredentialUrlPairs(pairs: UrlKeyPair[]): Promise<any 
         evidence,
       };
     }
+  }
+
+  if (unclassified) {
+    const { pair, table, tableUrl, text, rows } = unclassified;
+    const proof = text.slice(0, 300);
+    const response = `HTTP/1.1 200 OK\n\n` + windowAround(text, 0, proof.length, 1200);
+    return {
+      testName: `Backend Table Readable With the Client-Side Key, Not Classified (${pair.prefix})`,
+      payload: `${pair.url}/rest/v1/${table} with the client-exposed ${pair.prefix} key`,
+      severity: "info",
+      description: `The client-side ${pair.prefix} key reads table "${table}" at ${pair.url}, and returned ${rows.length} row(s) (columns: ${rowColumns(rows)}). The table's name and the sampled rows do not mark it as personal, secret or per-user data (no email, token, password or owner column such as user_id), so this is not reported as a flaw, and nothing marks it as public catalogue content either. A table of announcements or a changelog looks exactly like this, and so does one that should have been locked.`,
+      fix: "Confirm the table is meant to be readable by every visitor and holds no draft, hidden or per-user rows. If not, enable row-level security and add a policy scoped to the caller's own identity or to published rows.",
+      evidence: {
+        method: "oracle",
+        attack: { request: renderRawRequest("GET", tableUrl, { apikey: `${pair.key.slice(0, 12)}…` }), response },
+        signal: {
+          quote: proof,
+          offsetInResponse: response.indexOf(proof),
+          why: `The key is public by design and the table answered it with rows; whether that is intended depends on what the table holds, which a black-box scan cannot tell.`,
+        },
+        demonstration: `We called ${pair.url}'s REST API for "${table}" with the key from this page's own JavaScript and received rows.`,
+        reproduction: `curl -s "${tableUrl}" -H "apikey: ${pair.key}"`,
+        capturedAt: new Date().toISOString(),
+      },
+    };
   }
   return null;
 }

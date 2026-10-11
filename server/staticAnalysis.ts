@@ -6,6 +6,7 @@
 import type { DiagnosticResult } from "./scanner.js";
 import { Severity } from "../src/types.js";
 import { isLikelyPlaceholderSecret } from "./fpFilters.js";
+import { findServiceRoleToken } from "./supabaseKeys.js";
 
 // --- SAST: exposed-credential signatures --------------------------------------
 // Only patterns that are essentially never legitimately client-side are reported
@@ -15,7 +16,18 @@ import { isLikelyPlaceholderSecret } from "./fpFilters.js";
 // Exposed-credential signatures. Module-level so SECRET_SIGNATURE_COUNT can be
 // exported for scan-coverage reporting (how many signatures each document is
 // screened against).
-const SECRET_SIGNATURES = [
+interface SecretSignature {
+  name: string;
+  /** Matched against the served text. */
+  regex?: RegExp;
+  /** Or a finder, for a secret recognised by what it says rather than by how it is spelt. */
+  find?: (text: string) => string | null;
+  severity: Severity;
+  confidence: "high" | "medium" | "low";
+  note: string;
+}
+
+const SECRET_SIGNATURES: SecretSignature[] = [
     {
       name: "Stripe Secret Key",
       regex: /sk_live_[0-9a-zA-Z]{24,}/,
@@ -43,6 +55,24 @@ const SECRET_SIGNATURES = [
       severity: "critical" as Severity,
       confidence: "high" as const,
       note: "A PEM private key block was served to the client; the corresponding key must be rotated.",
+    },
+    {
+      name: "OpenAI API Key",
+      // Project keys (sk-proj-…) and the older sk-<20 characters>T3BlbkFJ<20+ characters>. The key is billed to the owner
+      // and, in a browser bundle, is readable by every visitor: the commonest secret in AI-generated apps.
+      regex: /\bsk-(?:proj-[A-Za-z0-9_-]{40,}|[A-Za-z0-9]{20}T3BlbkFJ[A-Za-z0-9_-]{20,})/,
+      severity: "critical" as Severity,
+      confidence: "high" as const,
+      note: "An OpenAI API key in client code lets anyone who opens the page make requests billed to your account; revoke it and move the call behind your own backend.",
+    },
+    {
+      name: "Supabase service_role Key",
+      // Found by the token's own role claim, not by a variable name: a production build renames `serviceRoleKey` to a letter or
+      // two, but the claim inside the token survives minification. The public anon key says role "anon" and is not matched.
+      find: findServiceRoleToken,
+      severity: "critical" as Severity,
+      confidence: "high" as const,
+      note: "A Supabase service_role key bypasses every row-level-security policy; whoever opens the page has full read and write access to the database. Rotate it in the dashboard and keep it server-side.",
     },
     {
       name: "AWS Access Key ID",
@@ -105,11 +135,11 @@ export function analyzeSecrets(
   if (!htmlText) return findings;
 
   SECRET_SIGNATURES.forEach((p) => {
-    const m = p.regex.exec(htmlText);
+    const m = p.find ? p.find(htmlText) : (p.regex?.exec(htmlText)?.[0] ?? null);
     // Signature match is necessary but not sufficient: skip documented
     // example/placeholder credentials (e.g. AWS's AKIAIOSFODNN7EXAMPLE,
     // sk_live_0000…, YOUR_API_KEY) so they never surface as false positives.
-    if (m && !isLikelyPlaceholderSecret(m[0])) {
+    if (m && !isLikelyPlaceholderSecret(m)) {
       findings.push({
         file: source,
         issue: `Exposed Credential Signature (${p.name})`,
@@ -118,7 +148,7 @@ export function analyzeSecrets(
         type: "hardcoded_secrets",
         // Masked, never raw — see maskSecret. Carried so the finding's receipt
         // can show WHICH credential leaked without publishing a usable one.
-        masked: maskSecret(m[0]),
+        masked: maskSecret(m),
         description: `A string matching the ${p.name} format was detected in the client-served response. ${p.note}`,
         fix: `Remove the credential from client code, rotate it immediately, and proxy any required third-party calls through an authenticated backend that holds the secret server-side.`,
       });

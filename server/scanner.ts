@@ -18,6 +18,8 @@ import { runApiSecProbes, exposedUserListInCapture, exposedCredentialListInCaptu
 import { probeJwtAuth, extractJwtSecretCandidates } from "./jwtProbe.js";
 import { probeI18nAuthBypass } from "./i18nProbe.js";
 import { extractUrlKeyPairs, probeCredentialUrlPairs } from "./credentialChainProbe.js";
+import { extractTableNames, extractStorageBucketNames } from "./supabaseKeys.js";
+import { probeSupabaseStorage } from "./supabaseStorageProbe.js";
 import { extractFirebaseDbUrls, probeFirebaseOpenDb } from "./firebaseProbe.js";
 import { extractBucketUrls, probeOpenBuckets } from "./bucketProbe.js";
 import { assessCsrf, redactCookieValue } from "./csrfProbe.js";
@@ -361,11 +363,20 @@ export async function runDiagnostics(
         const urlKeyPairs = allScannedText.flatMap((t) => extractUrlKeyPairs(t));
         if (urlKeyPairs.length) {
           try {
-            const chainFinding = await probeCredentialUrlPairs(urlKeyPairs);
+            const allText = allScannedText.join("\n");
+            const chainFinding = await probeCredentialUrlPairs(urlKeyPairs, extractTableNames(allText));
             if (chainFinding) result.apiSecFindings = [...(result.apiSecFindings || []), chainFinding];
           } catch (e) {
             console.warn("Credential-chain probe encountered an error", e);
             failedStages.push("credentialChain");
+          }
+          // Supabase Storage with the same key: can anyone list the files in a bucket the app's code opens?
+          try {
+            const storageFinding = await probeSupabaseStorage(urlKeyPairs, extractStorageBucketNames(allScannedText.join("\n")));
+            if (storageFinding) result.apiSecFindings = [...(result.apiSecFindings || []), storageFinding];
+          } catch (e) {
+            console.warn("Supabase Storage probe encountered an error", e);
+            failedStages.push("supabaseStorage");
           }
         }
       }
