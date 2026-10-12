@@ -40,9 +40,42 @@ export function scriptUrls(html: string, baseUrl: string): string[] {
   return out;
 }
 
+/** Most extra chunks read per scan, on top of the scripts the page itself lists. */
+export const MAX_LAZY_CHUNKS = 12;
+
+/**
+ * Module chunks the given scripts load on demand: `import("./Admin-3fa9.js")` and the file list a Vite build writes into
+ * its preload helper (`__vite__mapDeps`). A code-split route (React.lazy) lives in a chunk the HTML never names, and what
+ * a lazy admin screen holds (a service_role key, an AI key) is what the entry script does not. Same-origin .js/.mjs only,
+ * none already read. webpack's chunk maps are not read.
+ */
+export function lazyChunkUrls(scripts: ScriptCapture[], pageUrl: string): string[] {
+  const seen = new Set(scripts.map((s) => s.url));
+  const out: string[] = [];
+  const root = new URL("/", pageUrl);
+  const add = (spec: string, from: string) => {
+    if (out.length >= MAX_LAZY_CHUNKS || !/\.m?js(?:\?[^"'`\s]*)?$/i.test(spec)) return;
+    try {
+      const u = new URL(spec, from);
+      u.hash = "";
+      if (!/^https?:$/.test(u.protocol) || u.origin !== root.origin || seen.has(u.href)) return;
+      seen.add(u.href);
+      out.push(u.href);
+    } catch { /* not a URL */ }
+  };
+  for (const { url, text } of scripts) {
+    for (const m of text.matchAll(/\bimport\(\s*["'`]([^"'`\s]+)["'`]\s*\)/g)) add(m[1]!, url);
+    // Vite writes the chunks a dynamic import needs as site-relative paths: m.f||(m.f=["assets/Admin-3fa9.js","assets/x.css"])
+    const list = /\.f\s*\|\|\s*\(\s*[\w$.]+\.f\s*=\s*(\[[^\]]*\])/.exec(text)?.[1];
+    if (list) {
+      try { for (const p of JSON.parse(list) as unknown[]) if (typeof p === "string") add(p, root.href); } catch { /* not JSON */ }
+    }
+  }
+  return out;
+}
+
 export async function fetchFirstPartyScripts(html: string, baseUrl: string, headers: Record<string, string> = {}): Promise<ScriptCapture[]> {
-  const urls = scriptUrls(html, baseUrl);
-  const got = await Promise.all(urls.map(async (url): Promise<ScriptCapture | null> => {
+  const download = async (url: string): Promise<ScriptCapture | null> => {
     const ctl = new AbortController();
     const id = setTimeout(() => ctl.abort(), 10_000);
     try {
@@ -55,6 +88,9 @@ export async function fetchFirstPartyScripts(html: string, baseUrl: string, head
     } finally {
       clearTimeout(id);
     }
-  }));
-  return got.filter((g): g is ScriptCapture => g !== null);
+  };
+  const first = (await Promise.all(scriptUrls(html, baseUrl).map(download))).filter((g): g is ScriptCapture => g !== null);
+  // Then the chunks those scripts load on demand (code-split routes).
+  const lazy = (await Promise.all(lazyChunkUrls(first, baseUrl).map(download))).filter((g): g is ScriptCapture => g !== null);
+  return [...first, ...lazy];
 }
