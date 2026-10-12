@@ -20,6 +20,7 @@ import { probeI18nAuthBypass } from "./i18nProbe.js";
 import { extractUrlKeyPairs, probeCredentialUrlPairs } from "./credentialChainProbe.js";
 import { extractTableNames, extractStorageBucketNames } from "./supabaseKeys.js";
 import { probeSupabaseStorage } from "./supabaseStorageProbe.js";
+import { fetchFirstPartyScripts } from "./scriptCapture.js";
 import { extractFirebaseDbUrls, probeFirebaseOpenDb } from "./firebaseProbe.js";
 import { extractBucketUrls, probeOpenBuckets } from "./bucketProbe.js";
 import { assessCsrf, redactCookieValue } from "./csrfProbe.js";
@@ -237,7 +238,11 @@ export async function runDiagnostics(
       // repeated in the report.
       const seenSecretKeys = new Set(result.sastFindings.map((f) => `${f.issue}|${f.file}`));
       const isHttpsTarget = result.sslSecure;
-      for (const capture of crawl.captures) {
+      // The page's own scripts (the crawler follows links, not <script src>): a built single-page app keeps its
+      // project URL, keys and table and bucket names there.
+      const scripts = await fetchFirstPartyScripts(rootHtml, url, headers).catch(() => []);
+      const scriptCaptures = scripts.map((sc) => ({ url: sc.url, status: 200, contentType: "application/javascript", text: sc.text, setCookie: [] as string[] }));
+      for (const capture of [...crawl.captures, ...scriptCaptures]) {
         for (const sf of analyzeSecrets(capture.text, capture.url)) {
           const key = `${sf.issue}|${sf.file}`;
           if (seenSecretKeys.has(key)) continue;
@@ -289,6 +294,7 @@ export async function runDiagnostics(
       const allScannedText = [
         rootHtml,
         ...crawl.captures.map((c) => c.text),
+        ...scriptCaptures.map((c) => c.text),
         ...result.probedPaths.map((p) => p.body).filter((b): b is string => !!b),
       ];
 
