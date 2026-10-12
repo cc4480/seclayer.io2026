@@ -45,3 +45,10 @@ test("secret signatures read hostile 5 MB scripts in bounded time", () => {
     assert.ok(performance.now() - t0 < 5000, "took too long");
   }
 });
+
+test("scriptUrls also takes chunks the page only preloads, in either attribute order, and not stylesheets", () => {
+  const html = `<link rel="modulepreload" href="/assets/keys.js"/><link href="/assets/supa.js" rel="modulepreload" crossorigin/><link rel="stylesheet" href="/a.css"/><script type="module" src="/assets/entry.js"></script>`;
+  assert.deepEqual(scriptUrls(html, "https://app.example.test/"), [
+    "https://app.example.test/assets/entry.js", "https://app.example.test/assets/keys.js", "https://app.example.test/assets/supa.js",
+  ]);
+});

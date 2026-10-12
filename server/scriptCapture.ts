@@ -6,7 +6,7 @@
 import { safeFetch } from "./ssrf.js";
 import { SCANNER_USER_AGENT } from "./config.js";
 
-export const MAX_SCRIPTS = 8;
+export const MAX_SCRIPTS = 12;
 /** A built bundle is 0.5 to 3 MB and its own code comes last, so a short cap would cut off exactly that part. */
 export const MAX_SCRIPT_CHARS = 5 * 1024 * 1024;
 
@@ -23,6 +23,19 @@ export function scriptUrls(html: string, baseUrl: string): string[] {
       if (!out.includes(u.href)) out.push(u.href);
     } catch { /* not a URL */ }
     if (out.length >= MAX_SCRIPTS) break;
+  }
+  // Chunks the page only preloads: code-splitting builds such as TanStack Start list them as <link rel="modulepreload">.
+  for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
+    if (out.length >= MAX_SCRIPTS) break;
+    if (!/\brel\s*=\s*["']?modulepreload\b/i.test(tag)) continue;
+    const href = /\bhref\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1];
+    if (!href) continue;
+    try {
+      const u = new URL(href, baseUrl);
+      if (!/^https?:$/.test(u.protocol) || u.origin !== new URL(baseUrl).origin) continue;
+      u.hash = "";
+      if (!out.includes(u.href)) out.push(u.href);
+    } catch { /* not a URL */ }
   }
   return out;
 }
