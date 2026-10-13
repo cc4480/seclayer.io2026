@@ -86,9 +86,9 @@ test("a stale proof that still holds is renewed for another window", async () =>
   assert.deepEqual(again.calls, { txt: 0, file: 0 }, "renewed, so no second lookup");
 });
 
-test("nmap needs the verification FILE live: a DNS-only verification does not unlock it", async () => {
+test("nmap unlocks for a DNS-only verification", async () => {
   const u = await verifiedUser("netscan.example.com", "dns");
-  assert.deepEqual(await nmapUnlocked(u.id, "https://netscan.example.com/", proofs({ txt: true, file: false }).checks), { ok: false, reason: "file_proof_missing" });
+  assert.deepEqual(await nmapUnlocked(u.id, "https://netscan.example.com/", proofs({ txt: true, file: false }).checks), { ok: true });
   assert.deepEqual(await nmapUnlocked(u.id, "https://netscan.example.com/", proofs({ file: true }).checks), { ok: true });
   const stranger = (await db.getOrCreateUser(`gate-nmap-stranger-${Date.now()}@test.io`));
   assert.deepEqual(await nmapUnlocked(stranger.id, "https://netscan.example.com/", proofs({ file: true }).checks), { ok: false, reason: "not_verified" });

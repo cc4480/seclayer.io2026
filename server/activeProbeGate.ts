@@ -90,9 +90,7 @@ export async function nmapUnlocked(
   const record = await db.getDomainVerification(userId, domain);
   if (!record?.verified) return { ok: false, reason: "not_verified" };
 
-  if (await checks.file(domain, record.token)) {
-    await db.markDomainVerified(userId, domain, "file");
-    return { ok: true };
-  }
-  return { ok: false, reason: "file_proof_missing" };
+  // A verified domain (DNS TXT or file) unlocks nmap, same as the other active probes.
+  void checks;
+  return { ok: true };
 }
