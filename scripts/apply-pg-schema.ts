@@ -15,6 +15,7 @@
 //   DATABASE_URL=postgres://user:pass@host:5432/db node --import tsx scripts/apply-pg-schema.ts
 import pg from "pg";
 import { PostgresDb } from "../server/pg/pgDb.js";
+import { pgSsl } from "../server/pgSsl.js";
 import type { PgPool } from "../server/pg/pgClient.js";
 
 const DATABASE_URL = process.env.DATABASE_URL;
@@ -25,8 +26,7 @@ if (!DATABASE_URL) {
 
 // Mirror createDb() in server/db.ts: managed Postgres requires TLS, a local one
 // (localhost/127.0.0.1, e.g. a CI container) has none.
-const isLocal = /localhost|127\.0\.0\.1/.test(DATABASE_URL);
-const ssl = isLocal ? undefined : { rejectUnauthorized: false };
+const ssl = pgSsl(DATABASE_URL);
 
 async function main(): Promise<void> {
   const pool = new pg.Pool({ connectionString: DATABASE_URL, ssl });

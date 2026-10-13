@@ -17,6 +17,7 @@ import {
   normalizeLoginEmail,
 } from './loginCode.js';
 import { PostgresDb } from './pg/pgDb.js';
+import { pgSsl } from './pgSsl.js';
 import type { PgPool } from './pg/pgClient.js';
 // Re-exported so existing importers of `STALE_LEASE_MS` from db.js keep working.
 // It is defined in a leaf module (not here) to avoid a db.ts <-> pgDb.ts import
@@ -1164,14 +1165,13 @@ export type Db = Pick<SqliteDb, keyof SqliteDb>;
 function createDb(): Db {
   const url = process.env.DATABASE_URL;
   if (url) {
-    const isLocal = /localhost|127\.0\.0\.1/.test(url);
     const pool = new pg.Pool({
       connectionString: url,
       max: Math.max(1, Number(process.env.PGPOOL_MAX) || 10),
       // Managed Postgres (Supabase/Railway) requires TLS; local dev usually
-      // doesn't. rejectUnauthorized:false accepts the provider's chain without
-      // bundling a CA — the connection is still encrypted.
-      ssl: isLocal ? undefined : { rejectUnauthorized: false },
+      // doesn't. Without PG_SSL_CA the provider's chain is accepted unverified
+      // (still encrypted); with it the certificate is verified. See pgSsl.ts.
+      ssl: pgSsl(url),
       // Without this a checkout waits FOREVER for a connection: if the database
       // is unreachable, every request hangs open instead of failing, the pool
       // fills, and the process stops answering — including the health probe that

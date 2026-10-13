@@ -23,6 +23,7 @@ import path from 'node:path';
 import url from 'node:url';
 import Database from 'better-sqlite3';
 import pg from 'pg';
+import { pgSsl } from '../server/pgSsl.js';
 
 const DRY = process.argv.includes('--dry-run');
 const SQLITE_PATH = process.env.SQLITE_PATH || process.env.DB_PATH || 'data.sqlite';
@@ -45,10 +46,9 @@ const schemaSql = fs.readFileSync(SCHEMA_SQL, 'utf-8');
 const TABLES = [...schemaSql.matchAll(/CREATE TABLE (?:IF NOT EXISTS )?([a-z_]+)/gi)].map((m) => m[1]);
 
 const sqlite = new Database(SQLITE_PATH, { readonly: true });
-const isLocal = /localhost|127\.0\.0\.1/.test(DATABASE_URL);
 const pool = new pg.Pool({
   connectionString: DATABASE_URL,
-  ssl: isLocal ? undefined : { rejectUnauthorized: false },
+  ssl: pgSsl(DATABASE_URL),
 });
 
 async function main() {
