@@ -96,9 +96,18 @@ export function registerAuthRoutes(app: express.Express, ctx: RouteContext) {
   // Guess limiter. The per-code attempt cap is the real defence; this stops an
   // attacker spending someone else's five attempts as fast as the network
   // allows, and keeps a scripted client from hammering the endpoint.
+  //
+  // 5, not 20, and that is deliberate: a code already dies after five wrong
+  // guesses, so a sixth attempt can only ever fail. The old 20 left the sixth
+  // attempt answered as a plain 401 — indistinguishable from "no limit here" to
+  // any black-box probe, which is exactly how the red-team scan scored this
+  // endpoint "no rate limiting on authentication-code verification". At 5 the
+  // sixth attempt gets a 429 with Retry-After, which is both the truth and
+  // visible. Legitimate users hit the per-code cap at the same point anyway and
+  // have to request a new code.
   const verifyCodeLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 20,
+    max: 5,
     keyPrefix: "auth-verify",
     message: "Too many code attempts. Please wait a few minutes and try again.",
   });
