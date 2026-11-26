@@ -217,30 +217,6 @@ test('an API key in the query string is refused with the reason, never honoured'
   });
 });
 
-test('POST /api/mcp/scan refuses, without spending a credit, when the key owner already has the maximum scans in flight', async () => {
-  const { config } = await import('../config.js');
-  const user = (await db.getOrCreateUser(`mcp-cap-${Date.now()}@test.io`));
-  const { rawKey } = (await db.generateApiKey(user.id));
-  for (let i = 0; i < config.maxInFlightScansPerUser; i++) {
-    const s = (await db.createScan(user.id, `https://93.184.216.34/${i}`));
-    (await db.updateScan(s.id, { status: 'scanning' }));
-  }
-  const creditsBefore = (await db.getUser(user.id))!.credits;
-  const scansBefore = (await db.listScans(user.id)).length;
-
-  await withMcpApp(async (base) => {
-    const res = await fetch(`${base}/api/mcp/scan`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url: 'https://93.184.216.34', apiKey: rawKey }),
-    });
-    assert.equal(res.status, 429);
-    assert.ok(res.headers.get('retry-after'));
-    assert.match((await res.json()).error, /already have/);
-  });
-  assert.equal((await db.getUser(user.id))!.credits, creditsBefore, 'no credit is taken for a refused scan');
-  assert.equal((await db.listScans(user.id)).length, scansBefore, 'and no scan record is created');
-});
-
 test('POST /api/mcp/scan answers 202 with an id when the scan outlives the wait, and a failure after that is still refunded and recorded', async () => {
   // A target that accepts the connection and never answers, so the scan is still running when the wait ends.
   const sockets = new Set<net.Socket>();

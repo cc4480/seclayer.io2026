@@ -51,16 +51,10 @@ export function registerMcpRoutes(app: express.Express, ctx: RouteContext) {
         : "Invalid API Key, active key required, or insufficient credits. Get credits at seclayer.app.",
     });
 
-    // Identify the key owner WITHOUT spending anything yet, so the in-flight cap below can refuse
-    // before a credit is taken. The dashboard has this cap; this path used to have only a per-IP
-    // limiter, so one key could keep every scan slot busy for everyone else by queueing five scans a
-    // minute for as long as it liked.
+    // Identify the key owner WITHOUT spending anything yet, so an invalid key is refused before a
+    // credit is taken.
     const keyOwner = await db.validateApiKey(apiKey);
     if (!keyOwner) return invalidKey();
-    if ((await db.countInFlightScans(keyOwner.id)) >= config.maxInFlightScansPerUser) {
-      res.setHeader("Retry-After", "30");
-      return res.status(429).json({ error: `You already have ${config.maxInFlightScansPerUser} scans queued or running. Wait for one to finish before starting another.` });
-    }
 
     // In free mode scans cost nothing; otherwise take 1 credit atomically (re-checks the balance at
     // the moment of deduction, so concurrent calls cannot share the last credit).

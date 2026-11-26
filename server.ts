@@ -234,6 +234,13 @@ async function startServer() {
     maxAge: 30 * 24 * 60 * 60 * 1000,
   };
 
+  // Local auto sign-in state: the Host guard and the one session minted for it.
+  const isLoopbackHost = (req: express.Request): boolean => {
+    const h = String(req.hostname || '').toLowerCase();
+    return h === '127.0.0.1' || h === 'localhost' || h === '::1' || h === '[::1]';
+  };
+  let localAutoSession: string | undefined;
+
   // Resolve the session cookie to a userId for every request. Identity is
   // derived server-side from the signed session — never from client input.
   //
@@ -262,6 +269,17 @@ async function startServer() {
       // immediately while building.
       if (!(req as any).userId && config.devSkipAuth) {
         (req as any).userId = (await db.getOrCreateUser('dev@localhost')).id;
+      }
+      // Local-only auto sign-in (see config.localAutoLogin). Guarded by the
+      // request's own Host, not by NODE_ENV: this box runs the container in
+      // production mode, so an env check would make the feature unusable here
+      // while a Host check keeps it dead the moment the app answers on a real
+      // hostname. One session is minted per process and reused.
+      if (!(req as any).userId && config.localAutoLogin && isLoopbackHost(req)) {
+        const localUser = await db.getOrCreateUser(config.localAutoLogin);
+        (req as any).userId = localUser.id;
+        if (!localAutoSession) localAutoSession = await db.createSession(localUser.id);
+        res.cookie(SESSION_COOKIE, localAutoSession, { ...cookieOptions, secure: false });
       }
     } catch (err) {
       console.error('[server] Session lookup failed — continuing as unauthenticated:', err);

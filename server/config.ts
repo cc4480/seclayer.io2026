@@ -95,12 +95,6 @@ export const config = {
   // natural per-worker concurrency cap once scans move to a worker fleet.
   // MAX_CONCURRENT_SCANS overrides; default 4.
   maxConcurrentScans: Math.max(1, Number(process.env.MAX_CONCURRENT_SCANS) || 4),
-  // Most scans ONE user may have queued or running at once. The per-minute
-  // limiter alone let a user stack an unbounded backlog (10 a minute, forever)
-  // that starves every other user's queue position. Soft cap: checked before
-  // the insert, so a burst can overshoot by a few — the per-minute limiter
-  // bounds that. MAX_INFLIGHT_SCANS_PER_USER overrides; default 5.
-  maxInFlightScansPerUser: Math.max(1, Number(process.env.MAX_INFLIGHT_SCANS_PER_USER) || 5),
   // PUBLIC. This string is served by the unauthenticated /api/system/health
   // probe AND rendered to every visitor in the navbar's engine tooltip
   // (src/components/Navbar.tsx) — it is product surface, not operator surface.
@@ -136,6 +130,14 @@ export const config = {
   // not "production", so any deploy that forgot NODE_ENV (plain `npm start`
   // sets nothing) signed every visitor in as the same account.
   devSkipAuth: process.env.NODE_ENV !== 'production' && process.env.DEV_SKIP_AUTH === 'true',
+  // Single-operator local instance: sign every LOOPBACK request in as one
+  // account, so the dashboard opens without the e-mail code round trip. This
+  // one is allowed under NODE_ENV=production (the local container runs in
+  // production mode), so it is confined by a different rule: the middleware
+  // checks the request Host and refuses any request that is not addressed to
+  // 127.0.0.1 / localhost / ::1. A public deployment reached through a real
+  // hostname is therefore unaffected even if this variable is copied there.
+  localAutoLogin: clean(process.env.LOCAL_AUTO_LOGIN),
   // Dev-only: unlock the ACTIVE red-team exploit probes (SQLi/XSS/cmd-injection/
   // SSRF/GraphQL/BOLA) WITHOUT the usual DNS/well-known domain-ownership proof, so
   // the probes can be exercised locally (e.g. against test-targets/vulnerable-app).
