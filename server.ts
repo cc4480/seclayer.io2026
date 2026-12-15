@@ -72,10 +72,15 @@ async function startServer() {
     }
   }
 
-  // Backstop for the Stripe grant's idempotency: at most one purchase row per Checkout session. Not
-  // fatal if it cannot be created (an existing duplicate), but loud, because that is a double grant.
+  // Backstop for the Stripe grant's idempotency: at most one purchase row per Checkout session.
+  // Fatal in production: without this index, duplicate webhook deliveries can double-grant credits.
   if (!(await db.ensureStripeSessionIndex())) {
-    console.error('[db] Could not create the unique index on purchase Stripe sessions — the transactions table already holds a duplicate. Find the transactions rows of type purchase that share a stripeSessionId, reconcile them, and restart.');
+    const msg = '[db] Could not create the unique index on purchase Stripe sessions — the transactions table may already hold a duplicate. Find the transactions rows of type purchase that share a stripeSessionId, reconcile them, and restart.';
+    if (config.isProd) {
+      console.error(msg);
+      process.exit(1);
+    }
+    console.error(msg);
   }
 
   const runsWorkers = config.role !== 'web';
@@ -234,10 +239,17 @@ async function startServer() {
     maxAge: 30 * 24 * 60 * 60 * 1000,
   };
 
-  // Local auto sign-in state: the Host guard and the one session minted for it.
-  const isLoopbackHost = (req: express.Request): boolean => {
+  // Local auto sign-in state: the loopback guard and the one session minted for it.
+  // IMPORTANT: use the real TCP peer address (socket.remoteAddress). req.hostname/req.ip
+  // are derived from forwarded headers when trust proxy is enabled (Railway sets it to
+  // true), so a remote client could spoof X-Forwarded-Host: localhost and bypass a
+  // hostname-only check. The socket peer cannot be spoofed by headers.
+  const isLoopbackRequest = (req: express.Request): boolean => {
+    const peer = String(req.socket?.remoteAddress || '').toLowerCase();
+    const peerIsLoopback = peer === '127.0.0.1' || peer === '::1' || peer === '::ffff:127.0.0.1';
     const h = String(req.hostname || '').toLowerCase();
-    return h === '127.0.0.1' || h === 'localhost' || h === '::1' || h === '[::1]';
+    const hostIsLoopback = h === '127.0.0.1' || h === 'localhost' || h === '::1' || h === '[::1]';
+    return peerIsLoopback && hostIsLoopback;
   };
   let localAutoSession: string | undefined;
 
@@ -271,11 +283,11 @@ async function startServer() {
         (req as any).userId = (await db.getOrCreateUser('dev@localhost')).id;
       }
       // Local-only auto sign-in (see config.localAutoLogin). Guarded by the
-      // request's own Host, not by NODE_ENV: this box runs the container in
-      // production mode, so an env check would make the feature unusable here
-      // while a Host check keeps it dead the moment the app answers on a real
-      // hostname. One session is minted per process and reused.
-      if (!(req as any).userId && config.localAutoLogin && isLoopbackHost(req)) {
+      // real TCP peer being loopback (not forwarded headers) AND a loopback Host.
+      // This keeps the feature usable for a local container while making it dead
+      // on a real/public deployment, including behind trust proxy.
+      // One session is minted per process and reused.
+      if (!(req as any).userId && config.localAutoLogin && isLoopbackRequest(req)) {
         const localUser = await db.getOrCreateUser(config.localAutoLogin);
         (req as any).userId = localUser.id;
         if (!localAutoSession) localAutoSession = await db.createSession(localUser.id);
@@ -368,6 +380,11 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), 'dist');
+    // Never serve source maps publicly (they can expose server/client source).
+    app.use((req, res, next) => {
+      if (req.path.endsWith('.map')) return res.status(404).end();
+      next();
+    });
     app.use(express.static(distPath));
 
     // The SPA shell is served ONLY for paths the client router actually has a

@@ -68,6 +68,8 @@ CREATE TABLE IF NOT EXISTS transactions (
   createdAt       text NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_tx_user ON transactions(userId);
+-- Backstop for Stripe webhook idempotency: at most one purchase grant per Checkout session.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tx_stripe_purchase ON transactions(stripeSessionId) WHERE stripeSessionId IS NOT NULL AND type = 'purchase';
 
 CREATE TABLE IF NOT EXISTS api_keys (
   id         text PRIMARY KEY,

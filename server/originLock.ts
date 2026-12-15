@@ -13,8 +13,26 @@ import type { Request, Response, NextFunction } from "express";
 export const ORIGIN_AUTH_HEADER = "x-origin-auth";
 
 // Railway's health check dials the container directly, never through
-// Cloudflare, so it can never carry the header.
-const EXEMPT_PATHS = new Set(["/api/system/health"]);
+// Cloudflare, so it can never carry the header. Webhooks and OOB callbacks are
+// also exempt: they are reached over public URLs and already authenticated by
+// their own mechanisms (Stripe signature, Resend/Svix signature, unguessable
+// OOB token). Exempting them avoids a Cloudflare-transform-rule mis-scope
+// silently breaking payments/email-suppression/OOB proofs while keeping their
+// own auth intact.
+const EXEMPT_PATHS = new Set([
+  "/api/system/health",
+  "/api/system/public-config",
+  "/api/webhooks/stripe",
+  "/api/webhooks/resend",
+]);
+
+function isExemptPath(path: string): boolean {
+  if (EXEMPT_PATHS.has(path)) return true;
+  // OOB callbacks are /api/oob/:token (any method). Token is validated by the route.
+  if (path === "/api/oob" || path.startsWith("/api/oob/")) return true;
+  // Public shareable report links are token-authenticated and intentionally public.
+  return path.startsWith("/api/public/");
+}
 
 export function safeEqual(a: string, b: string): boolean {
   const ab = Buffer.from(a);
@@ -25,7 +43,7 @@ export function safeEqual(a: string, b: string): boolean {
 export function originLock(secret: string | undefined) {
   const expected = secret?.trim();
   return (req: Request, res: Response, next: NextFunction) => {
-    if (!expected || EXEMPT_PATHS.has(req.path)) return next();
+    if (!expected || isExemptPath(req.path)) return next();
     const got = req.get(ORIGIN_AUTH_HEADER);
     if (got && safeEqual(got, expected)) return next();
     res.status(403).type("text/plain").send("Forbidden");

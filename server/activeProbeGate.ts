@@ -90,7 +90,13 @@ export async function nmapUnlocked(
   const record = await db.getDomainVerification(userId, domain);
   if (!record?.verified) return { ok: false, reason: "not_verified" };
 
-  // A verified domain (DNS TXT or file) unlocks nmap, same as the other active probes.
-  void checks;
-  return { ok: true };
+  // DNS proves control of a name, not the host behind it (the name can point at a
+  // third party). Network scanning requires the well-known file proof, confirmed
+  // live, because only someone controlling the HTTPS endpoint can serve it.
+  if (await checks.file(domain, record.token)) {
+    await db.markDomainVerified(userId, domain, "file");
+    return { ok: true };
+  }
+  console.warn(`[gate] nmap blocked for ${domain}: live well-known file proof could not be confirmed.`);
+  return { ok: false, reason: "file_proof_missing" };
 }

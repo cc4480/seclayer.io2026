@@ -45,21 +45,19 @@ export function registerMcpRoutes(app: express.Express, ctx: RouteContext) {
       return res.status(400).json({ error: e?.message || "Target URL cannot be scanned." });
     }
 
-    const invalidKey = () => res.status(401).json({
-      error: config.freeMode
-        ? "Invalid API Key — an active key is required."
-        : "Invalid API Key, active key required, or insufficient credits. Get credits at seclayer.app.",
-    });
-
     // Identify the key owner WITHOUT spending anything yet, so an invalid key is refused before a
     // credit is taken.
     const keyOwner = await db.validateApiKey(apiKey);
-    if (!keyOwner) return invalidKey();
+    if (!keyOwner) {
+      return res.status(401).json({ error: "Invalid API key, or the key is inactive." });
+    }
 
     // In free mode scans cost nothing; otherwise take 1 credit atomically (re-checks the balance at
     // the moment of deduction, so concurrent calls cannot share the last credit).
     const user = config.freeMode ? keyOwner : (await db.validateApiKeyAndDeduct(apiKey, 1));
-    if (!user) return invalidKey();
+    if (!user) {
+      return res.status(402).json({ error: "Insufficient credits. Get credits at seclayer.app." });
+    }
 
     // Create the scan record now, before running the pipeline — not just
     // after success. This mirrors the dashboard flow so an MCP scan is (a)
