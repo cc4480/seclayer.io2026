@@ -4,6 +4,7 @@ import { scan, listScans, getReport, DEFAULT_TIMEOUT_MS, AGGRESSIVE_TIMEOUT_MS }
 import { formatScanReport, formatScanList } from "./format.js";
 import { VERSION } from "./version.js";
 import type { ResolvedConfig } from "./cli.js";
+import { ensurePins, gateCall } from "./mcp3.js";
 
 const TOOL_DESCRIPTION =
   "Run a live security pen-test / vulnerability audit against a web application or HTTP API using Seclayer, " +
@@ -24,6 +25,20 @@ const TOOL_DESCRIPTION =
 // in-process via InMemoryTransport without spawning a real stdio process.
 export function buildServer(config: ResolvedConfig): McpServer {
   const server = new McpServer({ name: "seclayer-mcp", version: VERSION });
+  // MCP3: pin tool definitions at enrollment; every call gated (exact
+  // definition + secret-egress), receipts chained. Ownership gate unchanged.
+  const DEFS = [
+    { name: "seclayer_scan", description: TOOL_DESCRIPTION, inputSchema: ["url", "authHeader", "aggressive"] },
+    { name: "seclayer_list_scans", description: "list", inputSchema: ["limit"] },
+    { name: "seclayer_get_report", description: "report", inputSchema: ["scanId"] },
+  ];
+  ensurePins(DEFS);
+  const gate = (name: string, args: unknown) => {
+    const def = DEFS.find((d) => d.name === name);
+    if (!def) return { ok: false, reason: "unknown tool (default-deny)" } as const;
+    return gateCall(def, args);
+  };
+  const blocked = (reason?: string) => ({ content: [{ type: "text" as const, text: `INTEGRITY BLOCKED: ${reason}` }], isError: true });
 
   server.registerTool(
     "seclayer_scan",
@@ -61,6 +76,7 @@ export function buildServer(config: ResolvedConfig): McpServer {
       },
     },
     async ({ url, authHeader, aggressive }) => {
+      const g = gate("seclayer_scan", { url, aggressive }); if (!g.ok) return blocked(g.reason);
       const outcome = await scan(
         config.baseUrl,
         config.apiKey,
@@ -95,6 +111,7 @@ export function buildServer(config: ResolvedConfig): McpServer {
       annotations: { readOnlyHint: true, openWorldHint: true, destructiveHint: false },
     },
     async ({ limit }) => {
+      const g = gate("seclayer_list_scans", { limit }); if (!g.ok) return blocked(g.reason);
       const outcome = await listScans(config.baseUrl, config.apiKey, limit);
       if (outcome.ok) {
         return { content: [{ type: "text", text: formatScanList(outcome.data) }] };
@@ -120,6 +137,7 @@ export function buildServer(config: ResolvedConfig): McpServer {
       annotations: { readOnlyHint: true, openWorldHint: true, destructiveHint: false },
     },
     async ({ scanId }) => {
+      const g = gate("seclayer_get_report", { scanId }); if (!g.ok) return blocked(g.reason);
       const outcome = await getReport(config.baseUrl, config.apiKey, scanId);
       if (outcome.ok) {
         return { content: [{ type: "text", text: formatScanReport(outcome.data) }] };

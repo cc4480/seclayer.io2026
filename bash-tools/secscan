@@ -1,0 +1,5 @@
+#!/bin/bash
+# secscan bash surface — one-bash entry, MCP3-gated (see secscan.mjs).
+D="$(dirname "$(readlink -f "$0")")"
+[ -f "$D/secscan.mjs" ] || D=/app/bash-tools
+exec node "$D/secscan.mjs" "$@"

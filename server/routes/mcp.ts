@@ -12,8 +12,15 @@ import { generateAiReport } from "../deepseek.js";
 import { activeProbesUnlocked } from "../activeProbeGate.js";
 import { asyncHandler } from "../asyncHandler.js";
 import type { RouteContext } from "./context.js";
+import { ensurePins, gateCall, receipt } from "../mcp3.js";
 
+const MCP3_DEFS = [
+  { name: "seclayer_scan", description: "POST /api/mcp/scan", inputSchema: ["url", "authHeader", "aggressiveProbes"] },
+  { name: "seclayer_list_scans", description: "GET /api/mcp/scans", inputSchema: ["limit"] },
+  { name: "seclayer_get_report", description: "GET /api/mcp/scans/:id", inputSchema: ["id"] },
+];
 export function registerMcpRoutes(app: express.Express, ctx: RouteContext) {
+  ensurePins(MCP3_DEFS);
   // Unlike /api/scans (fire-and-forget, backed by the same limiter), this
   // endpoint runs the full diagnostic-and-AI pipeline synchronously in-process
   // per call — with no limit here, a caller could burst enough concurrent
@@ -34,6 +41,8 @@ export function registerMcpRoutes(app: express.Express, ctx: RouteContext) {
 
   app.post("/api/mcp/scan", mcpLimiter, asyncHandler(async (req, res) => {
     const { url, apiKey, authHeader, aggressiveProbes } = req.body;
+    const gate = gateCall(MCP3_DEFS[0], { url, aggressiveProbes });
+    if (!gate.ok) return res.status(403).json({ error: `INTEGRITY BLOCKED: ${gate.reason}` });
     if (!url || !apiKey) {
       return res.status(400).json({ error: "Missing parameters. required: url, apiKey" });
     }

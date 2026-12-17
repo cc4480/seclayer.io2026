@@ -114,6 +114,10 @@ COPY --from=build /ms-playwright /ms-playwright
 # before starting it; server/browserLaunch.ts points Playwright at the wrapper and strips secrets
 # from the browser's environment. `--version` makes a moved or renamed browser binary (a Playwright
 # upgrade) fail the build, instead of every render silently doing nothing at runtime.
+# Bash surface (FreeHand one-bash, MCP3-gated): seclayer + secscan CLIs.
+COPY bash-tools/seclayer.mjs bash-tools/secscan.mjs bash-tools/mcp3.mjs bash-tools/docs.mjs bash-tools/README.md ./bash-tools/
+COPY bash-tools/seclayer bash-tools/secscan /usr/local/bin/
+RUN chmod 0755 /usr/local/bin/seclayer /usr/local/bin/secscan && ln -s /app/bash-tools /usr/local/lib/bash-tools
 COPY scripts/seclayer-chromium.sh /usr/local/bin/seclayer-chromium
 RUN chmod 0755 /usr/local/bin/seclayer-chromium && /usr/local/bin/seclayer-chromium --version
 ENV SECLAYER_CHROMIUM_PATH=/usr/local/bin/seclayer-chromium

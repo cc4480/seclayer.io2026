@@ -21,3 +21,16 @@ backups/
 # MCP Registry domain signing key + login command (secret; never commit)
 mcp-server/key.pem
 mcp-server/.registry-login.local
+
+# Bash surface runtime state
+bash-tools/.pins-*.json
+bash-tools/.receipts-*.jsonl
+bash-tools/.local-key
+bash-tools/scan-docs/
+
+# Local Postgres TLS key pair (secret; never commit)
+.pgssl/
+# MCP3 pin/receipt sidecars for the server-side gate (runtime state)
+mcp-server/src/tool-pins.json
+mcp-server/src/.receipts.jsonl
+*.bak-*
